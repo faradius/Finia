@@ -62,12 +62,15 @@ import com.devmastercrack.finia.presentation.finia.deriveAccountView
 import com.devmastercrack.finia.presentation.finia.filterAccountTx
 import com.devmastercrack.finia.presentation.finia.filterAccounts
 import com.devmastercrack.finia.presentation.finia.groupByFecha
+import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.AccountTypeFilter
 import com.devmastercrack.finia.presentation.finia.model.Transaction
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
+import com.devmastercrack.finia.presentation.finia.totalGastos
+import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.util.MESES_FULL
 import com.devmastercrack.finia.presentation.finia.util.fmt
-import java.time.YearMonth
+import com.devmastercrack.finia.presentation.finia.util.monthAt
 import kotlinx.coroutines.launch
 
 @Composable
@@ -167,19 +170,20 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
         }
     }
 
-    val inCurrentMonth = state.acctMonthOffset == 0
+    val month = monthAt(state.acctMonthOffset)
     val accountTx = remember(state.recentTx, activeAccount) {
         if (activeAccount == null) emptyList() else state.recentTx.filter { it.cuentaId == activeAccount.id }
     }
-    val spentThisMonth = if (inCurrentMonth) accountTx.filter { it.monto < 0 }.sumOf { -it.monto } else 0.0
-    val paidThisMonth = if (inCurrentMonth) accountTx.filter { it.monto > 0 }.sumOf { it.monto } else 0.0
+    val accountMonthTx = remember(accountTx, month) { inMonth(accountTx, month) }
+    val spentThisMonth = totalGastos(accountMonthTx)
+    val paidThisMonth = totalIngresos(accountMonthTx)
     // Only chips for categories that actually have a matching record — scoped by account/month/
     // flow (everything the list itself is filtered by) but not by category, so every chip still
     // shows. accountTx alone (ignoring month/flow) was letting categories with zero visible
     // records still show up as chips.
-    val categories = remember(state.recentTx, activeAccount, state.homeFlowFilter, inCurrentMonth) {
+    val categories = remember(state.recentTx, activeAccount, state.homeFlowFilter, month) {
         if (activeAccount == null) listOf("Todo")
-        else listOf("Todo") + filterAccountTx(state.recentTx, activeAccount.id, "Todo", state.homeFlowFilter, inCurrentMonth)
+        else listOf("Todo") + filterAccountTx(state.recentTx, activeAccount.id, "Todo", state.homeFlowFilter, month)
             .map { it.categoria }.distinct()
     }
     // If the flow filter changes out from under the currently selected category (its chip no
@@ -188,9 +192,9 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     LaunchedEffect(categories) {
         if (state.homeCategoryFilter !in categories) vm.setHomeCategory("Todo")
     }
-    val filteredTx = remember(state.recentTx, activeAccount, state.homeCategoryFilter, state.homeFlowFilter, inCurrentMonth) {
+    val filteredTx = remember(state.recentTx, activeAccount, state.homeCategoryFilter, state.homeFlowFilter, month) {
         if (activeAccount == null) emptyList()
-        else filterAccountTx(state.recentTx, activeAccount.id, state.homeCategoryFilter, state.homeFlowFilter, inCurrentMonth)
+        else filterAccountTx(state.recentTx, activeAccount.id, state.homeCategoryFilter, state.homeFlowFilter, month)
     }
     val groups = remember(filteredTx) { groupByFecha(filteredTx) }
     // Search looks across all of the active account's transactions (not just the current
@@ -208,9 +212,8 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // view and back never replays the entrance — only a genuinely new filtered list (new key
     // here, since filteredTx's own `remember` deps changed) resets and re-animates.
     val txStaggerIndex = remember(filteredTx) { filteredTx.mapIndexed { i, t -> t.id to i }.toMap() }
-    val animatedTxIds = remember(filteredTx) { androidx.compose.runtime.mutableStateSetOf<Int>() }
-    val base = remember(state.acctMonthOffset) { YearMonth.of(2026, 7).plusMonths(state.acctMonthOffset.toLong()) }
-    val monthLabel = MESES_FULL[base.monthValue - 1]
+    val animatedTxIds = remember(filteredTx) { androidx.compose.runtime.mutableStateSetOf<String>() }
+    val monthLabel = MESES_FULL[month.monthValue - 1]
 
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -407,7 +410,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                         Text(
                             when {
                                 isSearching -> "Sin resultados para \"${state.acctSearchQuery}\""
-                                inCurrentMonth -> "Sin movimientos en esta cuenta"
+                                state.acctMonthOffset == 0 && accountTx.isEmpty() -> "Sin movimientos en esta cuenta"
                                 else -> "Sin movimientos registrados este mes"
                             },
                             style = FiniaText.SecondarySmall.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,

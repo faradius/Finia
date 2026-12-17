@@ -35,7 +35,6 @@ import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.FiniaUiState
 import com.devmastercrack.finia.presentation.finia.FiniaViewModel
-import com.devmastercrack.finia.presentation.finia.MockData
 import com.devmastercrack.finia.presentation.finia.components.BackButton
 
 private data class ProfileMenuItem(
@@ -111,11 +110,11 @@ fun ProfileScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = 
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(
-                        MockData.userName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FiniaColors.TextPrimary,
+                        state.userName, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = FiniaColors.TextPrimary,
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                     Text(
-                        MockData.userEmail, style = FiniaText.Secondary.copy(fontSize = 12.sp), color = FiniaColors.TextSecondary,
+                        state.userEmail, style = FiniaText.Secondary.copy(fontSize = 12.sp), color = FiniaColors.TextSecondary,
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp),
                     )
                 }
@@ -155,7 +154,7 @@ fun ProfileScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = 
             label = "Preferencias",
             items = listOf(
                 ProfileMenuItem("⚙️", FiniaColors.PastelBlue, "Configuraciones", "Ajustes generales de la app", onClick = vm::goSettings),
-                ProfileMenuItem("🔔", FiniaColors.PastelGold, "Gestionar notificaciones", "Configurar alertas y recordatorios", onClick = vm::goNotifSettings),
+                ProfileMenuItem("🔔", FiniaColors.PastelGold, "Gestionar notificaciones", "Alertas y registro automático del banco", onClick = vm::goNotifSettings),
                 ProfileMenuItem("💱", FiniaColors.PastelGreen, "Moneda", "Elige la moneda de tus movimientos", onClick = {}),
                 ProfileMenuItem("🌐", FiniaColors.PastelBlue, "Idioma", "Del texto, el micrófono y el asistente", onClick = {}),
             ),
@@ -172,7 +171,7 @@ fun ProfileScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = 
         ProfileGroup(
             label = "Sesión",
             items = listOf(
-                ProfileMenuItem("🚪", FiniaColors.DangerSoft, "Cerrar sesión", "Salir de tu cuenta", titleColor = FiniaColors.Danger, onClick = {}),
+                ProfileMenuItem("🚪", FiniaColors.DangerSoft, "Cerrar sesión", "Salir de tu cuenta", titleColor = FiniaColors.Danger, onClick = vm::signOut),
             ),
         )
 

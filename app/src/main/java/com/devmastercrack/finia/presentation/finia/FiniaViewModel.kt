@@ -1,8 +1,13 @@
 package com.devmastercrack.finia.presentation.finia
 
+import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.devmastercrack.finia.data.auth.AuthRepository
+import com.devmastercrack.finia.data.auth.AuthUser
+import com.devmastercrack.finia.data.capture.CaptureStore
+import com.devmastercrack.finia.data.finance.FinanceRepository
 import com.devmastercrack.finia.presentation.finia.model.AccCalField
 import com.devmastercrack.finia.presentation.finia.model.Account
 import com.devmastercrack.finia.presentation.finia.model.AccountType
@@ -24,26 +29,105 @@ import com.devmastercrack.finia.presentation.finia.model.QuickBtnMode
 import com.devmastercrack.finia.presentation.finia.model.TransactionForm
 import com.devmastercrack.finia.presentation.finia.model.Transaction
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
-import com.devmastercrack.finia.presentation.finia.util.MOCK_TODAY_ISO
 import com.devmastercrack.finia.presentation.finia.util.detectCategory
 import com.devmastercrack.finia.presentation.finia.util.fmt
 import com.devmastercrack.finia.presentation.finia.util.num
+import com.devmastercrack.finia.presentation.finia.util.parseIso
+import com.devmastercrack.finia.presentation.finia.util.todayIso
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Presentation-layer state holder for the whole Finia mock flow — mirrors the single
- * `Component` class (state + actions) in Finia.dc.html. All data is in-memory mock data;
- * there is no repository/network layer yet.
+ * Presentation-layer state holder for the whole Finia flow — mirrors the single `Component`
+ * class (state + actions) in Finia.dc.html. Accounts, transactions, custom categories and
+ * notification preferences are never edited in [state] directly: actions write to
+ * [FinanceRepository], whose listeners publish the change back (instantly, even offline).
  */
-class FiniaViewModel : ViewModel() {
+@HiltViewModel
+class FiniaViewModel @Inject constructor(
+    private val auth: AuthRepository,
+    private val finance: FinanceRepository,
+    private val capture: CaptureStore,
+) : ViewModel() {
 
     private val _state = MutableStateFlow(FiniaUiState())
     val state: StateFlow<FiniaUiState> = _state.asStateFlow()
+
+    private val loadAttempt = MutableStateFlow(0)
+
+    init {
+        viewModelScope.launch {
+            combine(auth.user.map { it?.uid }.distinctUntilChanged(), loadAttempt) { uid, _ -> uid }
+                .collectLatest { uid ->
+                    // Nothing from the previous session may survive into the next one.
+                    _state.value = FiniaUiState().withUser(auth.user.value).withCapture()
+                    if (uid != null) loadData(uid)
+                }
+        }
+        viewModelScope.launch { capture.pending.collect { list -> _state.update { it.copy(pendingDetections = list) } } }
+        viewModelScope.launch { capture.notifEnabled.collect { on -> _state.update { it.copy(captureNotif = on) } } }
+        viewModelScope.launch { capture.smsEnabled.collect { on -> _state.update { it.copy(captureSms = on) } } }
+        viewModelScope.launch {
+            capture.reviewRequested.collect { requested ->
+                if (requested) {
+                    capture.reviewRequested.value = false
+                    _state.update { it.copy(screen = FiniaScreen.HOME, reviewOpen = true) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            auth.user.collect { user -> _state.update { it.withUser(user) } }
+        }
+        viewModelScope.launch {
+            finance.writeErrors.collect { error ->
+                Log.e("Finia", "Firestore rechazó una escritura", error)
+                _state.update { it.copy(snackbar = "No se pudo guardar el último cambio") }
+            }
+        }
+    }
+
+    private fun FiniaUiState.withUser(user: AuthUser?) =
+        copy(userName = user?.nombre.orEmpty(), userEmail = user?.email.orEmpty())
+
+    private fun FiniaUiState.withCapture() = copy(
+        pendingDetections = capture.pending.value, captureNotif = capture.notifEnabled.value, captureSms = capture.smsEnabled.value,
+    )
+
+    private suspend fun loadData(uid: String) {
+        finance.observe(uid)
+            .catch { error ->
+                Log.e("Finia", "No se pudieron leer los datos", error)
+                _state.update { it.copy(dataLoading = false, dataError = true) }
+            }
+            .collect { data ->
+                capture.cacheAccounts(data.accounts)
+                _state.update {
+                    it.copy(
+                        dataLoading = false, dataError = false,
+                        accounts = data.accounts, recentTx = data.transactions,
+                        customCategories = data.categories, notifPrefs = data.notifPrefs,
+                    )
+                }
+            }
+    }
+
+    fun retryLoad() = loadAttempt.update { it + 1 }
+    fun signOut() = auth.signOut()
+
+    private inline fun save(write: FinanceRepository.(uid: String) -> Unit) {
+        auth.user.value?.let { finance.write(it.uid) }
+    }
 
     private fun allCategories(s: FiniaUiState) = DefaultCategories + s.customCategories
 
@@ -83,14 +167,15 @@ class FiniaViewModel : ViewModel() {
 
     // Swipe-to-delete on a transaction row opens this confirmation instead of deleting right
     // away — nothing is removed from recentTx unless the user explicitly confirms.
-    fun requestDeleteTx(id: Int) = _state.update { it.copy(deleteTxPending = id) }
+    fun requestDeleteTx(id: String) = _state.update { it.copy(deleteTxPending = id) }
     fun cancelDeleteTx() = _state.update { it.copy(deleteTxPending = null) }
-    fun confirmDeleteTx() = _state.update { s ->
-        val id = s.deleteTxPending ?: return@update s
-        s.copy(recentTx = s.recentTx.filterNot { it.id == id }, deleteTxPending = null)
+    fun confirmDeleteTx() {
+        val id = _state.value.deleteTxPending ?: return
+        save { uid -> deleteTransaction(uid, id) }
+        _state.update { it.copy(deleteTxPending = null) }
     }
 
-    fun openTxDetail(id: Int) = _state.update { it.copy(txDetailOpen = id) }
+    fun openTxDetail(id: String) = _state.update { it.copy(txDetailOpen = id) }
     fun closeTxDetail() = _state.update { it.copy(txDetailOpen = null) }
 
     // ───────────────────────────── Accounts screen ─────────────────────────────
@@ -158,12 +243,13 @@ class FiniaViewModel : ViewModel() {
         )
     }
 
-    fun toggleAccountEditMode() = _state.update { s ->
-        val acc = s.accounts.find { it.id == s.accountConfigOpen } ?: return@update s
+    fun toggleAccountEditMode() {
+        val s = _state.value
+        val acc = s.accounts.find { it.id == s.accountConfigOpen } ?: return
         if (!s.accountEditMode) {
             val primIsCap = s.creditPrimaryView == CreditPrimaryView.CAPACIDAD
             val view = deriveAccountView(acc, s.creditPrimaryView)
-            return@update s.copy(
+            _state.value = s.copy(
                 accountEditMode = true,
                 accountConfigName = acc.nombre,
                 accountReajusteValue = if (acc.isCredit) view.available.toLong().toString() else acc.saldo.toLong().toString(),
@@ -174,33 +260,35 @@ class FiniaViewModel : ViewModel() {
                 accountConfigPago = acc.pago ?: "",
                 accountConfigDenomValue = if (acc.isCredit) (if (primIsCap) acc.capacidad ?: 0.0 else acc.limite ?: 0.0) else 0.0,
             )
+            return
         }
         val name = s.accountConfigName.trim()
         val v = s.accountReajusteValue.toDoubleOrNull()
         val denom = s.accountConfigDenomValue
         val primIsCap = s.creditPrimaryView == CreditPrimaryView.CAPACIDAD
-        val updatedAccounts = s.accounts.map { a ->
-            if (a.id != s.accountConfigOpen) return@map a
-            if (a.isCredit) {
-                a.copy(
-                    nombre = name.ifBlank { a.nombre },
-                    tipo = s.accountConfigTipo ?: a.tipo,
-                    corte = s.accountConfigCorte.ifBlank { a.corte },
-                    pago = s.accountConfigPago.ifBlank { a.pago },
-                    capacidad = if (primIsCap) denom else a.capacidad,
-                    limite = if (!primIsCap) denom else a.limite,
-                    deudaTarjeta = if (v != null && primIsCap) maxOf(0.0, denom - v) else a.deudaTarjeta,
-                    gastadoCorte = if (v != null && !primIsCap) maxOf(0.0, denom - v) else a.gastadoCorte,
-                )
-            } else {
-                a.copy(
-                    nombre = name.ifBlank { a.nombre },
-                    tipo = s.accountConfigTipo ?: a.tipo,
-                    saldo = v ?: a.saldo,
-                )
-            }
+        // Same rule as NewAccountSheet: a name already in use keeps the old one.
+        val nameTaken = s.accounts.any { it.id != acc.id && it.nombre.equals(name, ignoreCase = true) }
+        val nombre = if (name.isBlank() || nameTaken) acc.nombre else name
+        val updated = if (acc.isCredit) {
+            acc.copy(
+                nombre = nombre,
+                tipo = s.accountConfigTipo ?: acc.tipo,
+                corte = s.accountConfigCorte.ifBlank { acc.corte },
+                pago = s.accountConfigPago.ifBlank { acc.pago },
+                capacidad = if (primIsCap) denom else acc.capacidad,
+                limite = if (!primIsCap) denom else acc.limite,
+                deudaTarjeta = if (v != null && primIsCap) maxOf(0.0, denom - v) else acc.deudaTarjeta,
+                gastadoCorte = if (v != null && !primIsCap) maxOf(0.0, denom - v) else acc.gastadoCorte,
+            )
+        } else {
+            acc.copy(
+                nombre = nombre,
+                tipo = s.accountConfigTipo ?: acc.tipo,
+                saldo = v ?: acc.saldo,
+            )
         }
-        s.copy(accounts = updatedAccounts, accountEditMode = false, accountEmojiPickerOpen = false, tipoPickerOpen = false)
+        save { uid -> updateAccount(uid, updated) }
+        _state.update { it.copy(accountEditMode = false, accountEmojiPickerOpen = false, tipoPickerOpen = false) }
     }
 
     fun onReajusteChange(value: String) = _state.update { it.copy(accountReajusteValue = value) }
@@ -212,18 +300,19 @@ class FiniaViewModel : ViewModel() {
     fun setCreditPrimaryView(view: CreditPrimaryView) = _state.update { it.copy(creditPrimaryView = view) }
 
     fun toggleEmojiPicker() = _state.update { it.copy(accountEmojiPickerOpen = !it.accountEmojiPickerOpen, tipoPickerOpen = false) }
-    fun selectAccountEmoji(emoji: String) = _state.update { s ->
-        s.copy(
-            accounts = s.accounts.map { if (it.id == s.accountConfigOpen) it.copy(emoji = emoji) else it },
-            accountEmojiPickerOpen = false,
-        )
+    fun selectAccountEmoji(emoji: String) {
+        val s = _state.value
+        s.accounts.find { it.id == s.accountConfigOpen }?.let { acc ->
+            save { uid -> updateAccount(uid, acc.copy(emoji = emoji)) }
+        }
+        _state.update { it.copy(accountEmojiPickerOpen = false) }
     }
     fun toggleTipoPicker() = _state.update { it.copy(tipoPickerOpen = !it.tipoPickerOpen, accountEmojiPickerOpen = false) }
     fun selectTipo(tipo: AccountType) = _state.update { it.copy(accountConfigTipo = tipo, tipoPickerOpen = false) }
 
     // Corte / pago calendar (inside account detail edit mode)
     fun openAccCal(field: AccCalField) = _state.update {
-        it.copy(accCalOpen = true, accCalField = field, accCalSelected = MOCK_TODAY_ISO)
+        it.copy(accCalOpen = true, accCalField = field, accCalSelected = todayIso())
     }
     fun closeAccCal() = _state.update { it.copy(accCalOpen = false) }
     fun selectAccCalDay(iso: String) = _state.update { it.copy(accCalSelected = iso) }
@@ -242,22 +331,19 @@ class FiniaViewModel : ViewModel() {
     fun closeCardPayment() = _state.update { it.copy(cardPaymentOpen = false) }
     fun selectPaymentMode(mode: CardPaymentMode) = _state.update { it.copy(cardPaymentMode = mode, cardPaymentAmount = if (mode == CardPaymentMode.TOTAL) it.cardPaymentAmount else "") }
     fun onCardPaymentAmountChange(value: String) = _state.update { it.copy(cardPaymentAmount = value.filter { c -> c.isDigit() || c == '.' }) }
-    fun confirmCardPayment() = _state.update { s ->
-        val acc = s.accounts.find { it.id == s.accountConfigOpen } ?: return@update s
+    fun confirmCardPayment() {
+        val s = _state.value
+        val acc = s.accounts.find { it.id == s.accountConfigOpen } ?: return
         val totalDeuda = acc.deudaTarjeta ?: 0.0
         val amountRaw = if (s.cardPaymentMode == CardPaymentMode.TOTAL) totalDeuda else s.cardPaymentAmount.toDoubleOrNull()
-        if (amountRaw == null || amountRaw <= 0.0) return@update s
+        if (amountRaw == null || amountRaw <= 0.0) return
         val amount = minOf(amountRaw, totalDeuda)
-        s.copy(
-            accounts = s.accounts.map {
-                if (it.id != s.accountConfigOpen) it else it.copy(
-                    deudaTarjeta = maxOf(0.0, (it.deudaTarjeta ?: 0.0) - amount),
-                    gastadoCorte = maxOf(0.0, (it.gastadoCorte ?: 0.0) - amount),
-                )
-            },
-            cardPaymentOpen = false,
-            snackbar = "Pago de ${fmt(amount)} aplicado a ${acc.nombre}",
+        val updated = acc.copy(
+            deudaTarjeta = maxOf(0.0, totalDeuda - amount),
+            gastadoCorte = maxOf(0.0, (acc.gastadoCorte ?: 0.0) - amount),
         )
+        save { uid -> updateAccount(uid, updated) }
+        _state.update { it.copy(cardPaymentOpen = false, snackbar = "Pago de ${fmt(amount)} aplicado a ${acc.nombre}") }
     }
 
     // ───────────────────────────── New account sheet ─────────────────────────────
@@ -297,15 +383,16 @@ class FiniaViewModel : ViewModel() {
     fun onNewAccountCorteChange(value: String) = _state.update { it.copy(newAccountCorte = value.filter { c -> c.isDigit() }.take(2)) }
     fun onNewAccountPagoChange(value: String) = _state.update { it.copy(newAccountPago = value.filter { c -> c.isDigit() }.take(2)) }
 
-    fun addNewAccount() = _state.update { s ->
+    fun addNewAccount() {
+        val s = _state.value
         val name = s.newAccountName.trim()
-        if (name.isBlank()) return@update s
+        // newAccountOpen: a second tap while the sheet closes must not create it twice.
+        if (!s.newAccountOpen || name.isBlank() || s.accounts.any { it.nombre.equals(name, ignoreCase = true) }) return
         val isCredit = s.newAccountTipo == AccountType.CREDIT
         val isDebit = s.newAccountTipo == AccountType.DEBIT
-        if (isCredit && num(s.newAccountUsado) > num(s.newAccountCapacidad)) return@update s
-        val id = "acc" + System.currentTimeMillis()
+        if (isCredit && num(s.newAccountUsado) > num(s.newAccountCapacidad)) return
         val newAcc = Account(
-            id = id, nombre = name, tipo = s.newAccountTipo, emoji = s.newAccountEmoji,
+            id = "", nombre = name, tipo = s.newAccountTipo, emoji = s.newAccountEmoji,
             iconBg = com.devmastercrack.finia.core.theme.FiniaColors.PastelBlue,
             cardBg = CardBackground.Solid(s.newAccountColor), cardFg = com.devmastercrack.finia.core.theme.FiniaColors.DebitCardFg,
             digitos = if (isCredit || isDebit) s.newAccountDigitos.ifBlank { "0000" } else null,
@@ -320,8 +407,8 @@ class FiniaViewModel : ViewModel() {
             corte = if (isCredit) s.newAccountCorte.ifBlank { "28" } else null,
             pago = if (isCredit) s.newAccountPago.ifBlank { "15" } else null,
         )
-        s.copy(
-            accounts = s.accounts + newAcc,
+        save { uid -> addAccount(uid, newAcc) }
+        _state.value = s.copy(
             newAccountOpen = false, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountCapacidad = "", newAccountUsado = "", newAccountCorte = "", newAccountPago = "",
             newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
@@ -330,28 +417,91 @@ class FiniaViewModel : ViewModel() {
 
     // ───────────────────────────── Add-transaction sheet ─────────────────────────────
 
-    fun openAdd() = _state.update { s ->
+    fun openAdd() {
+        // A movement always belongs to an account, so the first step is creating one.
+        if (_state.value.accounts.isEmpty()) {
+            goAccounts()
+            openNewAccountSheet()
+        } else {
+            openAddSheet()
+        }
+    }
+
+    private fun openAddSheet() = _state.update { s ->
         val filtered = filterAccounts(s.accounts, s.accountTypeFilter)
         val active = filtered.getOrNull(s.activeAccountIdx) ?: filtered.firstOrNull()
         s.copy(
-            screen = FiniaScreen.ACCOUNTS, addOpen = true,
+            screen = FiniaScreen.ACCOUNTS, addOpen = true, addSaved = false,
             categoryPickerOpen = false, datePickerOpen = false, accountPickerOpen = false,
             splitOn = false, cuotasOn = false, recordatorioOn = false, recurrenteOn = false, selectedPeople = emptyList(),
-            form = TransactionForm(cuenta = active?.nombre ?: "Débito"),
+            form = TransactionForm(cuenta = active?.nombre.orEmpty()),
             categoryOrigin = null, categoryConfidence = null, snackbar = null,
         )
     }
-    fun closeAdd() = _state.update { it.copy(addOpen = false, editingTxId = null) }
+    fun closeAdd() = _state.update { it.copy(addOpen = false, addSaved = false, editingTxId = null, reviewingDetectionId = null) }
+
+    // ───────────────────────────── Por revisar (registro automático) ─────────────────────────────
+
+    fun openReview() = _state.update { it.copy(reviewOpen = true) }
+    fun closeReview() = _state.update { it.copy(reviewOpen = false) }
+    fun setCaptureNotif(on: Boolean) = capture.setNotifEnabled(on)
+    fun setCaptureSms(on: Boolean) = capture.setSmsEnabled(on)
+
+    private fun reviewItem(id: String) = reviewItems(_state.value.pendingDetections, _state.value.accounts).find { id in it.ids }
+
+    /** Un toque: si se sabe la cuenta se guarda tal cual; si no, abre el formulario para elegirla. */
+    fun saveDetection(id: String) {
+        val item = reviewItem(id) ?: return
+        val txs = item.toTransactions(_state.value.accounts) ?: return editDetection(id)
+        save { uid -> addTransactions(uid, txs) }
+        capture.remove(item.ids)
+        _state.update { it.copy(snackbar = if (item.isTransfer) "Traspaso guardado ✓" else "Guardado ✓") }
+    }
+
+    fun discardDetection(id: String) {
+        reviewItem(id)?.let { capture.remove(it.ids) }
+    }
+
+    fun editDetection(id: String) = _state.update { s ->
+        val item = reviewItem(id) ?: return@update s
+        val d = item.main
+        val fecha = d.isoDate
+        val form = if (item.isTransfer) {
+            TransactionForm(
+                monto = d.amount, tipo = TxFlow.TRANSFERENCIA, fecha = fecha,
+                cuenta = item.outgoing.account(s.accounts)?.nombre.orEmpty(),
+                cuentaDestino = item.incoming?.account(s.accounts)?.nombre.orEmpty(),
+            )
+        } else {
+            TransactionForm(
+                monto = d.amount, tipo = if (d.incoming) TxFlow.INGRESO else TxFlow.GASTO, fecha = fecha,
+                categoria = d.category().first, nota = d.merchant,
+                cuenta = (d.account(s.accounts) ?: s.accounts.firstOrNull())?.nombre.orEmpty(),
+            )
+        }
+        s.copy(
+            reviewOpen = false, reviewingDetectionId = id, editingTxId = null,
+            addOpen = true, addSaved = false, categoryPickerOpen = false, datePickerOpen = false, accountPickerOpen = false,
+            splitOn = false, cuotasOn = false, recordatorioOn = false, recurrenteOn = false, selectedPeople = emptyList(),
+            form = form, categoryOrigin = CategoryOrigin.MANUAL, categoryConfidence = null, snackbar = null,
+        )
+    }
+
+    private fun finishReviewing() {
+        val id = _state.value.reviewingDetectionId ?: return
+        reviewItem(id)?.let { capture.remove(it.ids) }
+        _state.update { it.copy(reviewingDetectionId = null) }
+    }
 
     // Opens the same Nuevo-movimiento sheet, pre-filled from an existing transaction — submitExpense()
     // checks editingTxId and updates that transaction in place instead of appending a new one.
-    fun openEditTx(id: Int) = _state.update { s ->
+    fun openEditTx(id: String) = _state.update { s ->
         val tx = s.recentTx.find { it.id == id } ?: return@update s
         val absAmount = kotlin.math.abs(tx.monto)
         val montoStr = if (absAmount == absAmount.toLong().toDouble()) absAmount.toLong().toString() else absAmount.toString()
         s.copy(
             editingTxId = id,
-            addOpen = true,
+            addOpen = true, addSaved = false,
             txDetailOpen = null,
             categoryPickerOpen = false, datePickerOpen = false, accountPickerOpen = false,
             form = TransactionForm(
@@ -360,6 +510,7 @@ class FiniaViewModel : ViewModel() {
                 categoria = tx.categoria,
                 cuenta = s.accounts.find { it.id == tx.cuentaId }?.nombre ?: s.form.cuenta,
                 nota = tx.concepto,
+                fecha = tx.fecha,
             ),
             categoryOrigin = CategoryOrigin.MANUAL, categoryConfidence = null, snackbar = null,
         )
@@ -430,11 +581,14 @@ class FiniaViewModel : ViewModel() {
     fun toggleNewCategoryEmojiPicker() = _state.update { it.copy(newCategoryEmojiPickerOpen = !it.newCategoryEmojiPickerOpen) }
     fun setNewCategoryEmoji(emoji: String) = _state.update { it.copy(newCategoryEmoji = emoji, newCategoryEmojiPickerOpen = false) }
     fun onNewCategoryNameChange(value: String) = _state.update { it.copy(newCategoryName = value) }
-    fun addNewCategory() = _state.update { s ->
+    fun addNewCategory() {
+        val s = _state.value
         val name = s.newCategoryName.trim()
-        if (name.isBlank()) return@update s
-        s.copy(
-            customCategories = s.customCategories + FiniaCategory(name, s.newCategoryEmoji.ifBlank { "🏷️" }),
+        if (!s.newCategoryOpen || name.isBlank()) return
+        if (allCategories(s).none { it.nombre.equals(name, ignoreCase = true) }) {
+            save { uid -> addCategory(uid, FiniaCategory(name, s.newCategoryEmoji.ifBlank { "🏷️" })) }
+        }
+        _state.value = s.copy(
             newCategoryOpen = false, newCategoryName = "", newCategoryEmoji = "🏷️",
         )
     }
@@ -451,65 +605,69 @@ class FiniaViewModel : ViewModel() {
 
     fun toggleQuickBtnMode() = _state.update { it.copy(quickBtnMode = if (it.quickBtnMode == QuickBtnMode.MIC) QuickBtnMode.CAMERA else QuickBtnMode.MIC) }
 
-    fun submitExpense() = _state.update { s ->
-        val monto = com.devmastercrack.finia.presentation.finia.util.num(s.form.monto)
-        if (monto == 0.0) return@update s
+    fun submitExpense() {
+        val s = _state.value
+        val monto = num(s.form.monto)
+        if (monto == 0.0 || !s.addOpen || s.addSaved) return
+        val fecha = parseIso(s.form.fecha)?.toString()
+        if (fecha == null) {
+            _state.update { it.copy(advancedOpen = false, datePickerOpen = true, calSelected = todayIso()) }
+            return
+        }
 
         if (s.form.tipo == TxFlow.TRANSFERENCIA) {
             val origenId = s.accounts.find { it.nombre == s.form.cuenta }?.id
             val destinoId = s.accounts.find { it.nombre == s.form.cuentaDestino }?.id
-            if (origenId == null || destinoId == null || origenId == destinoId) return@update s
+            if (origenId == null || destinoId == null || origenId == destinoId) return
             val montoAbs = kotlin.math.abs(monto)
             val salida = Transaction(
-                id = s.nextTxId, concepto = s.form.nota.ifBlank { "Transferencia a ${s.form.cuentaDestino}" },
-                categoria = "Transferencia", cuentaId = origenId, monto = -montoAbs, emoji = "🔁", fecha = "Hoy",
+                id = "", concepto = s.form.nota.ifBlank { "Transferencia a ${s.form.cuentaDestino}" },
+                categoria = "Transferencia", cuentaId = origenId, monto = -montoAbs, emoji = "🔁", fecha = fecha,
             )
             val entrada = Transaction(
-                id = s.nextTxId + 1, concepto = s.form.nota.ifBlank { "Transferencia de ${s.form.cuenta}" },
-                categoria = "Transferencia", cuentaId = destinoId, monto = montoAbs, emoji = "🔁", fecha = "Hoy",
+                id = "", concepto = s.form.nota.ifBlank { "Transferencia de ${s.form.cuenta}" },
+                categoria = "Transferencia", cuentaId = destinoId, monto = montoAbs, emoji = "🔁", fecha = fecha,
             )
-            return@update s.copy(
-                recentTx = listOf(salida, entrada) + s.recentTx, nextTxId = s.nextTxId + 2,
-                addOpen = false, advancedOpen = false,
-                snackbar = "Transferencia realizada",
-            )
+            save { uid -> addTransactions(uid, listOf(salida, entrada)) }
+            finishReviewing()
+            _state.update { it.copy(addOpen = false, advancedOpen = false, snackbar = "Transferencia realizada") }
+            return
         }
 
         val signed = if (s.form.tipo == TxFlow.INGRESO) kotlin.math.abs(monto) else -kotlin.math.abs(monto)
-        val cuentaId = s.accounts.find { it.nombre == s.form.cuenta }?.id ?: s.accounts.firstOrNull()?.id ?: ""
+        val cuentaId = s.accounts.find { it.nombre == s.form.cuenta }?.id ?: s.accounts.firstOrNull()?.id ?: return
         val emoji = allCategories(s).find { it.nombre == s.form.categoria }?.emoji ?: "💳"
 
         val editingId = s.editingTxId
         if (editingId != null) {
-            val updatedTx = s.recentTx.map { t ->
-                if (t.id != editingId) t else t.copy(
-                    concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
-                    cuentaId = cuentaId, monto = signed, emoji = emoji,
-                )
-            }
-            return@update s.copy(
-                recentTx = updatedTx, addOpen = false, advancedOpen = false, editingTxId = null,
-                snackbar = "Movimiento actualizado",
+            val updated = Transaction(
+                id = editingId, concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
+                cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = fecha,
             )
+            save { uid -> updateTransaction(uid, updated) }
+            _state.update { it.copy(addOpen = false, advancedOpen = false, editingTxId = null, snackbar = "Movimiento actualizado") }
+            return
         }
 
         val wasAuto = s.categoryOrigin == CategoryOrigin.AUTO
         val newTx = Transaction(
-            id = s.nextTxId, concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
-            cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = "Hoy",
+            id = "", concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
+            cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = fecha,
         )
-        val next = s.copy(
-            recentTx = listOf(newTx) + s.recentTx, nextTxId = s.nextTxId + 1,
-            addOpen = wasAuto, advancedOpen = false,
-            snackbar = if (wasAuto) "Categorizado como ${s.form.categoria} ✓" else null,
-        )
+        save { uid -> addTransactions(uid, listOf(newTx)) }
+        finishReviewing()
+        _state.update {
+            it.copy(
+                addOpen = wasAuto, addSaved = wasAuto, advancedOpen = false,
+                snackbar = if (wasAuto) "Categorizado como ${s.form.categoria} ✓" else null,
+            )
+        }
         if (wasAuto) {
             viewModelScope.launch {
                 delay(1400)
-                _state.update { it.copy(addOpen = false, snackbar = null) }
+                _state.update { if (it.addSaved) it.copy(addOpen = false, addSaved = false, snackbar = null) else it }
             }
         }
-        next
     }
 
     // ───────────────────────────── Debts ─────────────────────────────
@@ -557,15 +715,15 @@ class FiniaViewModel : ViewModel() {
 
     // ───────────────────────────── Notification settings ─────────────────────────────
 
-    fun toggleNotifPref(key: String) = _state.update { s ->
-        s.copy(
-            notifPrefs = when (key) {
-                "pago" -> s.notifPrefs.copy(pago = !s.notifPrefs.pago)
-                "cobrar" -> s.notifPrefs.copy(cobrar = !s.notifPrefs.cobrar)
-                "limite" -> s.notifPrefs.copy(limite = !s.notifPrefs.limite)
-                "resumen" -> s.notifPrefs.copy(resumen = !s.notifPrefs.resumen)
-                else -> s.notifPrefs
-            },
-        )
+    fun toggleNotifPref(key: String) {
+        val prefs = _state.value.notifPrefs
+        val updated = when (key) {
+            "pago" -> prefs.copy(pago = !prefs.pago)
+            "cobrar" -> prefs.copy(cobrar = !prefs.cobrar)
+            "limite" -> prefs.copy(limite = !prefs.limite)
+            "resumen" -> prefs.copy(resumen = !prefs.resumen)
+            else -> return
+        }
+        save { uid -> updateNotifPrefs(uid, updated) }
     }
 }
