@@ -1,12 +1,10 @@
 package com.devmastercrack.finia.presentation.finia.model
 
-/**
- * [fecha] is a pre-formatted display label ("Hoy" / "Ayer" / "20 jul"), matching the
- * mock dataset in Finia.dc.html — recent transactions are seeded with display strings,
- * not ISO dates.
- */
+import com.devmastercrack.finia.presentation.finia.util.shortDateLabel
+
+/** [id] is the Firestore document id (blank until saved); [fecha] is an ISO `yyyy-MM-dd` date. */
 data class Transaction(
-    val id: Int,
+    val id: String,
     val concepto: String,
     val categoria: String,
     val cuentaId: String,
@@ -15,4 +13,5 @@ data class Transaction(
     val fecha: String,
 ) {
     val isGasto: Boolean get() = monto < 0
+    val fechaLabel: String get() = shortDateLabel(fecha)
 }

@@ -86,7 +86,7 @@ fun TransactionDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Mo
             }
 
             Row(Modifier.fillMaxWidth().padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DetailStatBox(Modifier.weight(1f), "Fecha", tx.fecha)
+                DetailStatBox(Modifier.weight(1f), "Fecha", tx.fechaLabel)
                 DetailStatBox(Modifier.weight(1f), "Categoría", tx.categoria)
             }
             Row(

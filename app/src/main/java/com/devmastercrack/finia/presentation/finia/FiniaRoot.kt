@@ -296,7 +296,7 @@ fun FiniaRoot(modifier: Modifier = Modifier, vm: FiniaViewModel = viewModel()) {
             com.devmastercrack.finia.presentation.finia.sheets.TransactionDetailSheet(state, vm)
         }
         if (state.homeMonthPickerOpen) {
-            val base = java.time.YearMonth.of(2026, 7)
+            val base = java.time.YearMonth.now()
             com.devmastercrack.finia.presentation.finia.sheets.MonthYearPickerDialog(
                 selectedYearMonth = base.plusMonths(state.homeScreenMonthOffset.toLong()),
                 currentYearMonth = base,
@@ -305,7 +305,7 @@ fun FiniaRoot(modifier: Modifier = Modifier, vm: FiniaViewModel = viewModel()) {
             )
         }
         if (state.acctMonthPickerOpen) {
-            val base = java.time.YearMonth.of(2026, 7)
+            val base = java.time.YearMonth.now()
             com.devmastercrack.finia.presentation.finia.sheets.MonthYearPickerDialog(
                 selectedYearMonth = base.plusMonths(state.acctMonthOffset.toLong()),
                 currentYearMonth = base,

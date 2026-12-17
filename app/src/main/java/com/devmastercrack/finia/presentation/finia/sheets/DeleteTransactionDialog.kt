@@ -46,7 +46,7 @@ fun DeleteTransactionDialog(state: FiniaUiState, vm: FiniaViewModel, modifier: M
             Text("¿Eliminar movimiento?", style = FiniaText.SheetTitle, color = FiniaColors.TextPrimary)
             // The exact same row composable/subtitle format used in the list itself, so the
             // transaction being confirmed for deletion reads identically here.
-            TransactionRow(tx, "$cuentaNombre · ${tx.fecha}", modifier = Modifier.padding(top = 12.dp))
+            TransactionRow(tx, "$cuentaNombre · ${tx.fechaLabel}", modifier = Modifier.padding(top = 12.dp))
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(

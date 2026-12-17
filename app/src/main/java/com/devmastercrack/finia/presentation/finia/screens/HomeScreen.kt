@@ -47,6 +47,7 @@ import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.RowIconCircle
 import com.devmastercrack.finia.presentation.finia.components.TransactionRow
 import com.devmastercrack.finia.presentation.finia.iOwe
+import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.DebtDirection
 import com.devmastercrack.finia.presentation.finia.model.HomeAlertFilter
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
@@ -57,29 +58,26 @@ import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.util.MESES_FULL
 import com.devmastercrack.finia.presentation.finia.util.fmt
-import java.time.YearMonth
+import com.devmastercrack.finia.presentation.finia.util.monthAt
 
 @Composable
 fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
     val netWorth = remember(state.accounts, state.debts, state.settledDebtIds) {
         netWorth(state.accounts, state.debts, state.settledDebtIds)
     }
-    // Mirrors AccountsScreen's acctMonthOffset convention: the mock data isn't actually dated
-    // per-month, so past/future months just show zero instead of pretending to have real data.
-    val inCurrentMonth = state.homeScreenMonthOffset == 0
-    val monthLabel = remember(state.homeScreenMonthOffset) {
-        MESES_FULL[YearMonth.of(2026, 7).plusMonths(state.homeScreenMonthOffset.toLong()).monthValue - 1]
-    }
-    val ingresos = remember(state.recentTx, inCurrentMonth) { if (inCurrentMonth) totalIngresos(state.recentTx) else 0.0 }
-    val gastos = remember(state.recentTx, inCurrentMonth) { if (inCurrentMonth) totalGastos(state.recentTx) else 0.0 }
+    val month = monthAt(state.homeScreenMonthOffset)
+    val monthLabel = MESES_FULL[month.monthValue - 1]
+    val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }
+    val ingresos = remember(monthTx) { totalIngresos(monthTx) }
+    val gastos = remember(monthTx) { totalGastos(monthTx) }
     // Tapping Ingresos/Gastos filters "Movimientos recientes" by flow, same as AccountsScreen's
     // Gastado/Ingresos cards filter that screen's own transaction list.
-    val filteredRecentTx = remember(state.recentTx, state.homeScreenFlowFilter) {
+    val filteredRecentTx = remember(monthTx, state.homeScreenFlowFilter) {
         when (state.homeScreenFlowFilter) {
-            null -> state.recentTx
-            TxFlow.GASTO -> state.recentTx.filter { it.monto < 0 }
-            TxFlow.INGRESO -> state.recentTx.filter { it.monto > 0 }
-            TxFlow.TRANSFERENCIA -> state.recentTx.filter { it.categoria == "Transferencia" }
+            null -> monthTx
+            TxFlow.GASTO -> monthTx.filter { it.monto < 0 }
+            TxFlow.INGRESO -> monthTx.filter { it.monto > 0 }
+            TxFlow.TRANSFERENCIA -> monthTx.filter { it.categoria == "Transferencia" }
         }
     }
     val owed = remember(state.debts, state.settledDebtIds) { owedToMe(state.debts, state.settledDebtIds) }
@@ -295,6 +293,15 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                         .padding(top = 20.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
                 )
             }
+            if (filteredRecentTx.isEmpty()) {
+                item {
+                    Text(
+                        "Sin movimientos este mes", style = FiniaText.Secondary.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    )
+                }
+            }
             items(filteredRecentTx, key = { it.id }) { tx ->
                 val cuentaNombre = accountsById[tx.cuentaId]?.nombre ?: tx.cuentaId
                 // Swiping left reveals a delete affordance; releasing past the threshold opens
@@ -336,7 +343,7 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = { vm.openTxDetail(tx.id) }),
                     ) {
-                        TransactionRow(tx, "$cuentaNombre · ${tx.fecha}")
+                        TransactionRow(tx, "$cuentaNombre · ${tx.fechaLabel}")
                     }
                 }
             }

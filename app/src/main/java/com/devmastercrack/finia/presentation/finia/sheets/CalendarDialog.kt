@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.components.SheetHandle
-import com.devmastercrack.finia.presentation.finia.util.MOCK_TODAY
+import com.devmastercrack.finia.presentation.finia.util.parseIso
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -60,7 +60,7 @@ fun CalendarDialog(
     onAccept: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val initialDate = remember(selectedIso) { LocalDate.parse(selectedIso) }
+    val initialDate = remember(selectedIso) { parseIso(selectedIso) ?: LocalDate.now() }
     var selected by remember(selectedIso) { mutableStateOf(initialDate) }
     var displayedMonth by remember(selectedIso) { mutableStateOf(initialDate.withDayOfMonth(1)) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -131,7 +131,7 @@ fun CalendarDialog(
                             if (day != null) {
                                 val date = displayedMonth.withDayOfMonth(day)
                                 val isSelected = date == selected
-                                val isToday = date == MOCK_TODAY
+                                val isToday = date == LocalDate.now()
                                 // Real M3 day-selection affordance: a selectable Surface gives the
                                 // native ripple + ripple-through-selection semantics, and the fill
                                 // color animates instead of snapping between states.

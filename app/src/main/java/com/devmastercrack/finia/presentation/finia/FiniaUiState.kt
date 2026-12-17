@@ -11,6 +11,8 @@ import com.devmastercrack.finia.presentation.finia.model.CardPaymentMode
 import com.devmastercrack.finia.presentation.finia.model.CategoryConfidence
 import com.devmastercrack.finia.presentation.finia.model.CategoryOrigin
 import com.devmastercrack.finia.presentation.finia.model.ChatMessage
+import com.devmastercrack.finia.presentation.finia.model.ChatMessageType
+import com.devmastercrack.finia.presentation.finia.model.ChatSender
 import com.devmastercrack.finia.presentation.finia.model.CreditPrimaryView
 import com.devmastercrack.finia.presentation.finia.model.Debt
 import com.devmastercrack.finia.presentation.finia.model.DebtTab
@@ -24,7 +26,14 @@ import com.devmastercrack.finia.presentation.finia.model.RecurringPayment
 import com.devmastercrack.finia.presentation.finia.model.Transaction
 import com.devmastercrack.finia.presentation.finia.model.TransactionForm
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
-import com.devmastercrack.finia.presentation.finia.util.MOCK_TODAY_ISO
+import com.devmastercrack.finia.presentation.finia.util.todayIso
+
+private val initialAiMessages = listOf(
+    ChatMessage(
+        id = 1, from = ChatSender.AI, type = ChatMessageType.TEXT, time = "Ahora",
+        text = "Hola 👋 soy FinanIA, tu asesor financiero. Puedo mostrarte tu resumen del mes, próximos pagos o un análisis de tus gastos. ¿Qué revisamos?",
+    ),
+)
 
 /**
  * Raw, hoisted state mirroring the `state = {...}` block of the Component class in
@@ -40,16 +49,22 @@ data class FiniaUiState(
     // build's freemium scope has no real subscription flow yet.
     val isPremiumUser: Boolean = false,
 
-    // Data
-    val accounts: List<Account> = MockData.accounts,
-    val recurring: List<RecurringPayment> = MockData.recurring,
-    val recentTx: List<Transaction> = MockData.recentTx,
-    val debts: List<Debt> = MockData.debts,
-    val notifItems: List<NotificationItem> = MockData.notifications,
+    // Signed-in user
+    val userName: String = "",
+    val userEmail: String = "",
+
+    // Data. accounts/recentTx/customCategories/notifPrefs come from Firestore; recurring,
+    // debts and notifItems have no way to be created yet, so they stay empty.
+    val dataLoading: Boolean = true,
+    val dataError: Boolean = false,
+    val accounts: List<Account> = emptyList(),
+    val recurring: List<RecurringPayment> = emptyList(),
+    val recentTx: List<Transaction> = emptyList(),
+    val debts: List<Debt> = emptyList(),
+    val notifItems: List<NotificationItem> = emptyList(),
     val settledDebtIds: Set<Int> = emptySet(),
     val customCategories: List<FiniaCategory> = emptyList(),
     val notifPrefs: NotifPrefs = NotifPrefs(),
-    val nextTxId: Int = 100,
 
     // Home screen
     // Named distinctly from the (historically misnamed, actually Accounts-screen-only)
@@ -63,13 +78,13 @@ data class FiniaUiState(
     val homeAlertFilter: HomeAlertFilter = HomeAlertFilter.PAGOS,
     // Id of a transaction the user swiped-to-delete, awaiting confirmation in a dialog —
     // nothing is actually removed from recentTx until that's confirmed.
-    val deleteTxPending: Int? = null,
+    val deleteTxPending: String? = null,
     // Id of a transaction whose read-only detail sheet is open (tapped a row).
-    val txDetailOpen: Int? = null,
+    val txDetailOpen: String? = null,
     // Id of the transaction being edited via "Editar" in the detail sheet — reuses the
     // Nuevo-movimiento form/sheet (addOpen), submitExpense() updates this id in place instead
     // of appending a new transaction when it's set.
-    val editingTxId: Int? = null,
+    val editingTxId: String? = null,
 
     // Accounts screen
     val accountTypeFilter: AccountTypeFilter = AccountTypeFilter.TODO,
@@ -86,6 +101,9 @@ data class FiniaUiState(
 
     // Add-transaction sheet
     val addOpen: Boolean = false,
+    // Already saved, sheet still open showing the auto-category confirmation: blocks a second tap
+    // on "Guardar" from storing the same transaction twice.
+    val addSaved: Boolean = false,
     val advancedOpen: Boolean = false,
     val categoryPickerOpen: Boolean = false,
     val datePickerOpen: Boolean = false,
@@ -96,7 +114,7 @@ data class FiniaUiState(
     val categoryConfidence: CategoryConfidence? = null,
     val snackbar: String? = null,
     val quickBtnMode: QuickBtnMode = QuickBtnMode.MIC,
-    val calSelected: String = MOCK_TODAY_ISO,
+    val calSelected: String = todayIso(),
     val splitOn: Boolean = false,
     val cuotasOn: Boolean = false,
     val recordatorioOn: Boolean = false,
@@ -141,7 +159,7 @@ data class FiniaUiState(
     // Account detail calendar (corte/pago)
     val accCalOpen: Boolean = false,
     val accCalField: AccCalField? = null,
-    val accCalSelected: String = MOCK_TODAY_ISO,
+    val accCalSelected: String = todayIso(),
 
     // Card payment sheet
     val cardPaymentOpen: Boolean = false,
@@ -151,6 +169,6 @@ data class FiniaUiState(
     // AI assistant
     val aiInput: String = "",
     val aiTyping: Boolean = false,
-    val aiMessages: List<ChatMessage> = MockData.initialAiMessages,
+    val aiMessages: List<ChatMessage> = initialAiMessages,
     val nextAiMessageId: Int = 2,
 )

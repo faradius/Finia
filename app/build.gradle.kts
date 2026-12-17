@@ -27,6 +27,9 @@ android {
         versionCode = providers.environmentVariable("FINIA_VERSION_CODE").orNull?.toInt() ?: 1
         versionName = "0.0.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // -PfirebaseEmulator=true apunta Auth y Firestore a los emuladores locales (ver README).
+        val firebaseEmulator = providers.gradleProperty("firebaseEmulator").orNull == "true"
+        buildConfigField("boolean", "FIREBASE_EMULATOR", "$firebaseEmulator")
     }
 
     // Ambientes. Cada uno tiene su propio applicationId, así los tres se instalan lado a lado
@@ -89,6 +92,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true // FIREBASE_EMULATOR
         resValues = true // app_name por ambiente
     }
 }

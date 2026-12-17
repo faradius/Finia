@@ -9,6 +9,8 @@ import com.devmastercrack.finia.presentation.finia.model.Debt
 import com.devmastercrack.finia.presentation.finia.model.DebtDirection
 import com.devmastercrack.finia.presentation.finia.model.Transaction
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
+import com.devmastercrack.finia.presentation.finia.util.shortDateLabel
+import java.time.YearMonth
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -86,11 +88,13 @@ fun totalGastos(tx: List<Transaction>): Double = tx.filter { it.monto < 0 }.sumO
 
 data class TxGroup(val fecha: String, val items: List<Transaction>)
 
-/** Groups by `fecha` preserving first-seen order, matching the JS `groups.find(...)` loop. */
+fun inMonth(tx: List<Transaction>, month: YearMonth): List<Transaction> = tx.filter { it.fecha.startsWith("$month-") }
+
+/** Groups by day preserving first-seen order; [TxGroup.fecha] is the display label. */
 fun groupByFecha(tx: List<Transaction>): List<TxGroup> {
     val groups = LinkedHashMap<String, MutableList<Transaction>>()
     for (t in tx) groups.getOrPut(t.fecha) { mutableListOf() }.add(t)
-    return groups.map { (fecha, items) -> TxGroup(fecha, items) }
+    return groups.map { (fecha, items) -> TxGroup(shortDateLabel(fecha), items) }
 }
 
 fun filterAccountTx(
@@ -98,10 +102,9 @@ fun filterAccountTx(
     accountId: String,
     categoryFilter: String,
     flowFilter: TxFlow?,
-    inCurrentMonth: Boolean,
+    month: YearMonth,
 ): List<Transaction> {
-    if (!inCurrentMonth) return emptyList()
-    return allTx
+    return inMonth(allTx, month)
         .filter { it.cuentaId == accountId }
         .filter { categoryFilter == "Todo" || it.categoria == categoryFilter }
         .filter { flow ->

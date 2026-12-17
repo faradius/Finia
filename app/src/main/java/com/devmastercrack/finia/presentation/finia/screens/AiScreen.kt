@@ -57,7 +57,9 @@ import com.devmastercrack.finia.presentation.finia.model.RecurringPayment
 import com.devmastercrack.finia.presentation.finia.netWorth
 import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
+import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.util.fmt
+import com.devmastercrack.finia.presentation.finia.util.monthAt
 
 private val AiMessageAreaBg = Color(0xFFFAFAF9)
 
@@ -83,8 +85,10 @@ fun AiScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modif
     val netWorthValue = remember(state.accounts, state.debts, state.settledDebtIds) {
         netWorth(state.accounts, state.debts, state.settledDebtIds)
     }
-    val ingresos = remember(state.recentTx) { totalIngresos(state.recentTx) }
-    val gastos = remember(state.recentTx) { totalGastos(state.recentTx) }
+    val month = monthAt(0)
+    val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }
+    val ingresos = remember(monthTx) { totalIngresos(monthTx) }
+    val gastos = remember(monthTx) { totalGastos(monthTx) }
 
     Column(modifier.fillMaxSize()) {
         AiHeader(vm::goHome)

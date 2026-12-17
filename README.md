@@ -40,3 +40,17 @@ Proyecto de Firebase: `finia-db203`. `app/google-services.json` trae las tres ap
 - Variable opcional por ambiente `FIREBASE_GROUPS` (por defecto `testers`).
 - Copias locales de las llaves fuera del repo, en `C:\Users\atarn\.finia\`. **La llave de release no se puede recuperar si se pierde**: respaldarla.
 - Un APK compilado en local está firmado con otra llave: Android no lo instala encima de uno de App Tester (desinstalar primero).
+
+## Sesión y datos del usuario
+
+- Inicio de sesión con correo y contraseña (Firebase Auth). Sin sesión solo se ve la pantalla de acceso (`SessionGate`).
+- Los datos viven en Firestore bajo `users/{uid}`: `accounts`, `transactions`, `categories` y las preferencias de avisos en el propio documento. Funciona sin conexión y sincroniza al recuperarla.
+- `firestore.rules` solo deja a cada usuario leer y escribir lo suyo. No se publican solas: `firebase deploy --only firestore:rules --project finia-db203` (con la cuenta que tiene acceso al proyecto).
+- dev, qa y producción comparten el mismo proyecto de Firebase, así que también comparten usuarios y datos.
+
+Para probar sin tocar el proyecto real (requiere Java 21 y el emulador de Android):
+
+```
+firebase emulators:start --only auth,firestore --project finia-db203
+./gradlew installDevDebug -PfirebaseEmulator=true
+```
