@@ -166,6 +166,14 @@ data class FiniaUiState(
     val cardPaymentMode: CardPaymentMode? = null,
     val cardPaymentAmount: String = "",
 
+    // Registro automático (avisos del banco / Wallet / SMS). Nada se guarda sin pasar por aquí.
+    val pendingDetections: List<com.devmastercrack.finia.presentation.finia.BankDetection> = emptyList(),
+    val reviewOpen: Boolean = false,
+    // Detección que se está corrigiendo en la hoja Nuevo movimiento; al guardar sale de "Por revisar".
+    val reviewingDetectionId: String? = null,
+    val captureNotif: Boolean = false,
+    val captureSms: Boolean = false,
+
     // AI assistant
     val aiInput: String = "",
     val aiTyping: Boolean = false,

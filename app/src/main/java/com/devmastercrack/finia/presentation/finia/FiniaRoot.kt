@@ -295,6 +295,9 @@ fun FiniaRoot(modifier: Modifier = Modifier, vm: FiniaViewModel = viewModel()) {
         if (state.txDetailOpen != null) {
             com.devmastercrack.finia.presentation.finia.sheets.TransactionDetailSheet(state, vm)
         }
+        if (state.reviewOpen && !state.addOpen) {
+            com.devmastercrack.finia.presentation.finia.sheets.ReviewSheet(state, vm)
+        }
         if (state.homeMonthPickerOpen) {
             val base = java.time.YearMonth.now()
             com.devmastercrack.finia.presentation.finia.sheets.MonthYearPickerDialog(

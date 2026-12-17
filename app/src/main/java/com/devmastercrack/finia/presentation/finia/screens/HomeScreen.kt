@@ -201,6 +201,32 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             )
         }
 
+        // "Por revisar" solo existe mientras haya movimientos detectados esperando confirmación.
+        val pendingN = state.pendingDetections.size
+        if (pendingN > 0) {
+            Row(
+                Modifier
+                    .padding(top = 16.dp, start = 20.dp, end = 20.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(FiniaColors.AccentSoft)
+                    .border(1.dp, FiniaColors.Accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    .clickable(onClick = vm::openReview)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("🔔", fontSize = 18.sp)
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Por revisar ($pendingN)", style = FiniaText.RowTitleSemibold, color = FiniaColors.Accent)
+                    Text(
+                        if (pendingN == 1) "Detecté un movimiento en tus bancos" else "Detecté $pendingN movimientos en tus bancos",
+                        style = FiniaText.Secondary, color = FiniaColors.TextMuted,
+                    )
+                }
+                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Revisar", tint = FiniaColors.Accent)
+            }
+        }
+
         Text(
             "Pendientes y alertas", style = FiniaText.SectionTitle, color = FiniaColors.TextPrimary,
             modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),

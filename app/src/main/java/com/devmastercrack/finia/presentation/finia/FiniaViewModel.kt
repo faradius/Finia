@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.devmastercrack.finia.data.auth.AuthRepository
 import com.devmastercrack.finia.data.auth.AuthUser
+import com.devmastercrack.finia.data.capture.CaptureStore
 import com.devmastercrack.finia.data.finance.FinanceRepository
 import com.devmastercrack.finia.presentation.finia.model.AccCalField
 import com.devmastercrack.finia.presentation.finia.model.Account
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 class FiniaViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val finance: FinanceRepository,
+    private val capture: CaptureStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(FiniaUiState())
@@ -69,9 +71,20 @@ class FiniaViewModel @Inject constructor(
             combine(auth.user.map { it?.uid }.distinctUntilChanged(), loadAttempt) { uid, _ -> uid }
                 .collectLatest { uid ->
                     // Nothing from the previous session may survive into the next one.
-                    _state.value = FiniaUiState().withUser(auth.user.value)
+                    _state.value = FiniaUiState().withUser(auth.user.value).withCapture()
                     if (uid != null) loadData(uid)
                 }
+        }
+        viewModelScope.launch { capture.pending.collect { list -> _state.update { it.copy(pendingDetections = list) } } }
+        viewModelScope.launch { capture.notifEnabled.collect { on -> _state.update { it.copy(captureNotif = on) } } }
+        viewModelScope.launch { capture.smsEnabled.collect { on -> _state.update { it.copy(captureSms = on) } } }
+        viewModelScope.launch {
+            capture.reviewRequested.collect { requested ->
+                if (requested) {
+                    capture.reviewRequested.value = false
+                    _state.update { it.copy(screen = FiniaScreen.HOME, reviewOpen = true) }
+                }
+            }
         }
         viewModelScope.launch {
             auth.user.collect { user -> _state.update { it.withUser(user) } }
@@ -87,6 +100,10 @@ class FiniaViewModel @Inject constructor(
     private fun FiniaUiState.withUser(user: AuthUser?) =
         copy(userName = user?.nombre.orEmpty(), userEmail = user?.email.orEmpty())
 
+    private fun FiniaUiState.withCapture() = copy(
+        pendingDetections = capture.pending.value, captureNotif = capture.notifEnabled.value, captureSms = capture.smsEnabled.value,
+    )
+
     private suspend fun loadData(uid: String) {
         finance.observe(uid)
             .catch { error ->
@@ -94,6 +111,7 @@ class FiniaViewModel @Inject constructor(
                 _state.update { it.copy(dataLoading = false, dataError = true) }
             }
             .collect { data ->
+                capture.cacheAccounts(data.accounts)
                 _state.update {
                     it.copy(
                         dataLoading = false, dataError = false,
@@ -420,7 +438,60 @@ class FiniaViewModel @Inject constructor(
             categoryOrigin = null, categoryConfidence = null, snackbar = null,
         )
     }
-    fun closeAdd() = _state.update { it.copy(addOpen = false, addSaved = false, editingTxId = null) }
+    fun closeAdd() = _state.update { it.copy(addOpen = false, addSaved = false, editingTxId = null, reviewingDetectionId = null) }
+
+    // ───────────────────────────── Por revisar (registro automático) ─────────────────────────────
+
+    fun openReview() = _state.update { it.copy(reviewOpen = true) }
+    fun closeReview() = _state.update { it.copy(reviewOpen = false) }
+    fun setCaptureNotif(on: Boolean) = capture.setNotifEnabled(on)
+    fun setCaptureSms(on: Boolean) = capture.setSmsEnabled(on)
+
+    private fun reviewItem(id: String) = reviewItems(_state.value.pendingDetections, _state.value.accounts).find { id in it.ids }
+
+    /** Un toque: si se sabe la cuenta se guarda tal cual; si no, abre el formulario para elegirla. */
+    fun saveDetection(id: String) {
+        val item = reviewItem(id) ?: return
+        val txs = item.toTransactions(_state.value.accounts) ?: return editDetection(id)
+        save { uid -> addTransactions(uid, txs) }
+        capture.remove(item.ids)
+        _state.update { it.copy(snackbar = if (item.isTransfer) "Traspaso guardado ✓" else "Guardado ✓") }
+    }
+
+    fun discardDetection(id: String) {
+        reviewItem(id)?.let { capture.remove(it.ids) }
+    }
+
+    fun editDetection(id: String) = _state.update { s ->
+        val item = reviewItem(id) ?: return@update s
+        val d = item.main
+        val fecha = d.isoDate
+        val form = if (item.isTransfer) {
+            TransactionForm(
+                monto = d.amount, tipo = TxFlow.TRANSFERENCIA, fecha = fecha,
+                cuenta = item.outgoing.account(s.accounts)?.nombre.orEmpty(),
+                cuentaDestino = item.incoming?.account(s.accounts)?.nombre.orEmpty(),
+            )
+        } else {
+            TransactionForm(
+                monto = d.amount, tipo = if (d.incoming) TxFlow.INGRESO else TxFlow.GASTO, fecha = fecha,
+                categoria = d.category().first, nota = d.merchant,
+                cuenta = (d.account(s.accounts) ?: s.accounts.firstOrNull())?.nombre.orEmpty(),
+            )
+        }
+        s.copy(
+            reviewOpen = false, reviewingDetectionId = id, editingTxId = null,
+            addOpen = true, addSaved = false, categoryPickerOpen = false, datePickerOpen = false, accountPickerOpen = false,
+            splitOn = false, cuotasOn = false, recordatorioOn = false, recurrenteOn = false, selectedPeople = emptyList(),
+            form = form, categoryOrigin = CategoryOrigin.MANUAL, categoryConfidence = null, snackbar = null,
+        )
+    }
+
+    private fun finishReviewing() {
+        val id = _state.value.reviewingDetectionId ?: return
+        reviewItem(id)?.let { capture.remove(it.ids) }
+        _state.update { it.copy(reviewingDetectionId = null) }
+    }
 
     // Opens the same Nuevo-movimiento sheet, pre-filled from an existing transaction — submitExpense()
     // checks editingTxId and updates that transaction in place instead of appending a new one.
@@ -558,6 +629,7 @@ class FiniaViewModel @Inject constructor(
                 categoria = "Transferencia", cuentaId = destinoId, monto = montoAbs, emoji = "🔁", fecha = fecha,
             )
             save { uid -> addTransactions(uid, listOf(salida, entrada)) }
+            finishReviewing()
             _state.update { it.copy(addOpen = false, advancedOpen = false, snackbar = "Transferencia realizada") }
             return
         }
@@ -583,6 +655,7 @@ class FiniaViewModel @Inject constructor(
             cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = fecha,
         )
         save { uid -> addTransactions(uid, listOf(newTx)) }
+        finishReviewing()
         _state.update {
             it.copy(
                 addOpen = wasAuto, addSaved = wasAuto, advancedOpen = false,

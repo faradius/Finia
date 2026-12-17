@@ -154,7 +154,7 @@ fun ProfileScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = 
             label = "Preferencias",
             items = listOf(
                 ProfileMenuItem("⚙️", FiniaColors.PastelBlue, "Configuraciones", "Ajustes generales de la app", onClick = vm::goSettings),
-                ProfileMenuItem("🔔", FiniaColors.PastelGold, "Gestionar notificaciones", "Configurar alertas y recordatorios", onClick = vm::goNotifSettings),
+                ProfileMenuItem("🔔", FiniaColors.PastelGold, "Gestionar notificaciones", "Alertas y registro automático del banco", onClick = vm::goNotifSettings),
                 ProfileMenuItem("💱", FiniaColors.PastelGreen, "Moneda", "Elige la moneda de tus movimientos", onClick = {}),
                 ProfileMenuItem("🌐", FiniaColors.PastelBlue, "Idioma", "Del texto, el micrófono y el asistente", onClick = {}),
             ),
