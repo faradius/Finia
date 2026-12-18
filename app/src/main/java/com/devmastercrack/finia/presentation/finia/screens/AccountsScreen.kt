@@ -60,7 +60,7 @@ import com.devmastercrack.finia.presentation.finia.FiniaUiState
 import com.devmastercrack.finia.presentation.finia.FiniaViewModel
 import com.devmastercrack.finia.presentation.finia.components.AccountCard
 import com.devmastercrack.finia.presentation.finia.components.AddAccountCard
-import com.devmastercrack.finia.presentation.finia.components.DeleteAccountDialog
+import com.devmastercrack.finia.presentation.finia.sheets.DeleteAccountSheet
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.SegmentedControl
 import com.devmastercrack.finia.presentation.finia.components.TransactionRow
@@ -439,7 +439,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                 if (acc == null) {
                     confirmDeleteId = null
                 } else {
-                    DeleteAccountDialog(
+                    DeleteAccountSheet(
                         account = acc,
                         movimientos = state.recentTx.count { it.cuentaId == acc.id },
                         onConfirm = {
