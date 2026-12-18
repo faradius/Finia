@@ -60,7 +60,7 @@ fun NetworkBadge(network: CardNetwork, size: Dp = 40.dp) {
         CardNetwork.MASTERCARD -> Color(0xFF1C1C1C)
         CardNetwork.AMEX -> Color(0xFF006FCF)
         CardNetwork.CARNET -> Color(0xFFE30613)
-        CardNetwork.OTHER -> FiniaColors.AccentSoft
+        CardNetwork.OTHER -> SheetAccentSoft
     }
     Box(Modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
         val s = size.value
@@ -91,7 +91,7 @@ fun NetworkBadge(network: CardNetwork, size: Dp = 40.dp) {
             CardNetwork.OTHER -> Icon(
                 Icons.Filled.CreditCard,
                 contentDescription = null,
-                tint = FiniaColors.Accent,
+                tint = SheetAccent,
                 modifier = Modifier.size(size * 0.55f),
             )
         }
@@ -132,7 +132,7 @@ private fun NetworkRow(network: CardNetwork, selected: Boolean, onClick: () -> U
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .then(if (selected) Modifier.background(FiniaColors.AccentSoft.copy(alpha = 0.5f)) else Modifier)
+            .then(if (selected) Modifier.background(SheetAccentSoft.copy(alpha = 0.5f)) else Modifier)
             .padding(horizontal = 22.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -141,13 +141,13 @@ private fun NetworkRow(network: CardNetwork, selected: Boolean, onClick: () -> U
         Text(
             network.label(),
             style = TextStyle(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 16.sp),
-            color = if (selected) FiniaColors.Accent else FiniaColors.TextPrimary,
+            color = if (selected) SheetAccent else FiniaColors.TextPrimary,
             modifier = Modifier.weight(1f),
         )
         Icon(
             if (selected) Icons.Filled.Check else Icons.Filled.ChevronRight,
             contentDescription = null,
-            tint = if (selected) FiniaColors.Accent else Color(0xFF9A9C96),
+            tint = if (selected) SheetAccent else Color(0xFF9A9C96),
             modifier = Modifier.size(22.dp),
         )
     }
