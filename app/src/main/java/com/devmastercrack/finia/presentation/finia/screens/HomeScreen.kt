@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -49,16 +48,11 @@ import com.devmastercrack.finia.presentation.finia.FiniaViewModel
 import com.devmastercrack.finia.presentation.finia.components.CircleIconButton
 import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
-import com.devmastercrack.finia.presentation.finia.components.RowIconCircle
-import com.devmastercrack.finia.presentation.finia.components.TransactionRow
-import com.devmastercrack.finia.presentation.finia.iOwe
+import com.devmastercrack.finia.presentation.finia.components.MovementsEmptyState
+import com.devmastercrack.finia.presentation.finia.components.RecentMovementRow
 import com.devmastercrack.finia.presentation.finia.inMonth
-import com.devmastercrack.finia.presentation.finia.model.DebtDirection
-import com.devmastercrack.finia.presentation.finia.model.HomeAlertFilter
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
 import com.devmastercrack.finia.presentation.finia.netWorth
-import com.devmastercrack.finia.presentation.finia.owedCount
-import com.devmastercrack.finia.presentation.finia.owedToMe
 import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.util.MESES_FULL
@@ -85,12 +79,6 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             TxFlow.TRANSFERENCIA -> monthTx.filter { it.categoria == "Transferencia" }
         }
     }
-    val owed = remember(state.debts, state.settledDebtIds) { owedToMe(state.debts, state.settledDebtIds) }
-    val owedN = remember(state.debts, state.settledDebtIds) { owedCount(state.debts, state.settledDebtIds) }
-    val owedDebts = remember(state.debts, state.settledDebtIds) {
-        state.debts.filter { it.direction == DebtDirection.OWED && it.id !in state.settledDebtIds }
-    }
-    val recurringTotal = remember(state.recurring) { state.recurring.sumOf { it.monto } }
     val unreadCount = state.notifItems.count { it.unread }
     val accountsById = remember(state.accounts) { state.accounts.associateBy { it.id } }
     val hasAccounts = state.accounts.isNotEmpty()
@@ -98,12 +86,8 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
     // show $0, so they hide and the list shows a call to action instead.
     val hasAnyTx = state.recentTx.isNotEmpty()
 
-    // Header/saldo/stat-cards/alerts stay pinned; only "Próximos pagos fijos" +
-    // "Movimientos recientes" (and their rows) scroll, in their own nested LazyColumn — same
-    // fixed-header pattern as AccountsScreen. Each section keeps a stickyHeader title so whoever
-    // is mid-scroll through the rows always sees which section they're in; scrolling out of one
-    // section's rows and into the next swaps which title is pinned, instead of both section
-    // titles just being regular items that can scroll away and leave the rows unlabeled.
+    // Inicio is just the header, saldo, Ingresos/Gastos cards (pinned) and "Movimientos
+    // recientes" (scrolling in its own LazyColumn) — same fixed-header pattern as AccountsScreen.
     Column(modifier = modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().padding(top = 18.dp, start = 20.dp, end = 20.dp)) {
             Box(modifier = Modifier.align(Alignment.CenterStart)) {
@@ -225,142 +209,37 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             )
         }
 
-        // "Por revisar" solo existe mientras haya movimientos detectados esperando confirmación.
-        val pendingN = state.pendingDetections.size
-        if (pendingN > 0) {
-            Row(
-                Modifier
-                    .padding(top = 16.dp, start = 20.dp, end = 20.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(FiniaColors.AccentSoft)
-                    .border(1.dp, FiniaColors.Accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    .clickable(onClick = vm::openReview)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("🔔", fontSize = 18.sp)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text("Por revisar ($pendingN)", style = FiniaText.RowTitleSemibold, color = FiniaColors.Accent)
-                    Text(
-                        if (pendingN == 1) "Detecté un movimiento en tus bancos" else "Detecté $pendingN movimientos en tus bancos",
-                        style = FiniaText.Secondary, color = FiniaColors.TextMuted,
-                    )
-                }
-                Icon(Icons.Filled.KeyboardArrowRight, contentDescription = "Revisar", tint = FiniaColors.Accent)
-            }
-        }
 
-        Text(
-            "Pendientes y alertas", style = FiniaText.SectionTitle, color = FiniaColors.TextPrimary,
-            modifier = Modifier.padding(top = 22.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            AlertCard(
-                Modifier.weight(1f), "🏠", if (state.recurring.isNotEmpty()) state.recurring.size else null, FiniaColors.Accent, "Pagos próximos", fmt(recurringTotal), FiniaColors.Accent,
-                active = state.homeAlertFilter == HomeAlertFilter.PAGOS,
-                onClick = { vm.setHomeAlertFilter(HomeAlertFilter.PAGOS) },
-            )
-            AlertCard(
-                Modifier.weight(1f), "🤝", if (owedN > 0) owedN else null, FiniaColors.Danger, "Me deben", fmt(owed), FiniaColors.Danger,
-                active = state.homeAlertFilter == HomeAlertFilter.DEUDAS,
-                onClick = { vm.setHomeAlertFilter(HomeAlertFilter.DEUDAS) },
-            )
-        }
-
-        // Only this part scrolls — its own LazyColumn, independent from the fixed section above.
-        // "Próximos pagos fijos" is a plain item — it scrolls away normally along with its own
-        // rows, no pinning. Only "Movimientos recientes" is a stickyHeader: it scrolls in
-        // normally with the rest of the content, then once it naturally reaches the top it
-        // pins there while its own rows keep scrolling underneath it.
+        // Only the movement list scrolls — its own LazyColumn under the fixed header/saldo/cards.
+        // "Movimientos recientes" is a stickyHeader so the title stays visible while scrolling.
         LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (state.homeAlertFilter == HomeAlertFilter.PAGOS) {
-                item {
-                    Text(
-                        "Próximos pagos fijos", style = FiniaText.SectionTitle, color = FiniaColors.TextPrimary,
-                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
-                    )
-                }
-                if (state.recurring.isEmpty()) {
-                    item {
-                        Text(
-                            "Sin pagos próximos", style = FiniaText.Secondary.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        )
-                    }
-                }
-                items(state.recurring, key = { it.nombre }) { r ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RowIconCircle(r.emoji, FiniaColors.PastelNeutral)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(r.nombre, style = FiniaText.RowTitle, color = FiniaColors.TextPrimary)
-                            Text("${r.frecuencia} · vence en ${r.dias}d", style = FiniaText.Secondary, color = FiniaColors.TextSecondary)
-                        }
-                        Text(fmt(r.monto), style = FiniaText.RowTitleBold, color = FiniaColors.TextPrimary)
-                    }
-                }
-            } else {
-                item {
-                    Text(
-                        "Me deben", style = FiniaText.SectionTitle, color = FiniaColors.TextPrimary,
-                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
-                    )
-                }
-                if (owedDebts.isEmpty()) {
-                    item {
-                        Text(
-                            "Nadie te debe dinero por ahora", style = FiniaText.Secondary.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                        )
-                    }
-                }
-                items(owedDebts, key = { "debt-${it.id}" }) { debt ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RowIconCircle(debt.nombre.take(2).uppercase(), FiniaColors.PastelNeutral)
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(debt.nombre, style = FiniaText.RowTitle, color = FiniaColors.TextPrimary)
-                            Text(debt.detalle, style = FiniaText.Secondary, color = FiniaColors.TextSecondary)
-                        }
-                        Text(fmt(debt.monto), style = FiniaText.RowTitleBold, color = FiniaColors.Accent)
-                    }
-                }
-            }
-
             stickyHeader {
                 Text(
                     "Movimientos recientes", style = FiniaText.SectionTitle, color = FiniaColors.TextPrimary,
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(FiniaColors.ScreenBg)
-                        .padding(top = 20.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
+                        .padding(top = 22.dp, bottom = 6.dp, start = 20.dp, end = 20.dp),
                 )
             }
             if (!hasAnyTx) {
                 item {
-                    FiniaEmptyCard(
-                        icon = Icons.Outlined.ReceiptLong,
-                        title = "Sin movimientos",
-                        body = "Registra el primero.",
-                        buttonLabel = "Agregar",
-                        onClick = vm::openAdd,
-                        compact = true,
-                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                    MovementsEmptyState(
+                        title = "Aún no hay movimientos",
+                        body = "Tus gastos e ingresos aparecerán aquí.",
+                        actionLabel = "Agregar movimiento",
+                        onAction = vm::openAdd,
                     )
                 }
             } else if (filteredRecentTx.isEmpty()) {
                 item {
-                    Text(
-                        "Sin movimientos este mes", style = FiniaText.Secondary.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    MovementsEmptyState(
+                        title = "Nada en $monthLabel",
+                        body = when (state.homeScreenFlowFilter) {
+                            TxFlow.INGRESO -> "Sin ingresos este mes."
+                            TxFlow.GASTO -> "Sin gastos este mes."
+                            else -> "Prueba con otro mes."
+                        },
                     )
                 }
             }
@@ -394,59 +273,22 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                     },
                 ) {
                     // background(ScreenBg) stays full-bleed so it fully occludes the red swipe
-                    // panel behind it, but padding is applied *before* clip/clickable so the
-                    // ripple itself is bounded to a rounded rect matching the row's own visible
-                    // inset — not a square ripple running edge-to-edge past the content.
+                    // panel behind it; padding goes before clip/clickable so the ripple matches
+                    // the row's visible inset.
                     Box(
                         Modifier
                             .fillMaxWidth()
                             .background(FiniaColors.ScreenBg)
-                            .padding(horizontal = 20.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable(onClick = { vm.openTxDetail(tx.id) }),
+                            .padding(horizontal = 12.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(onClick = { vm.openTxDetail(tx.id) })
+                            .padding(horizontal = 8.dp),
                     ) {
-                        TransactionRow(tx, "$cuentaNombre · ${tx.fechaLabel}")
+                        RecentMovementRow(tx, cuentaNombre)
                     }
                 }
             }
             item { Box(Modifier.size(1.dp, 100.dp)) }
         }
-    }
-}
-
-@Composable
-private fun AlertCard(
-    modifier: Modifier, emoji: String, badgeCount: Int?, badgeColor: Color, label: String, amount: String, amountColor: Color,
-    active: Boolean = false, onClick: (() -> Unit)? = null,
-) {
-    val border by androidx.compose.animation.animateColorAsState(if (active) amountColor else FiniaColors.BorderSubtle, label = "alertCardBorder")
-    Column(
-        modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
-            .border(1.5.dp, border, RoundedCornerShape(16.dp))
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(
-                        indication = null,
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        onClick = onClick,
-                    )
-                } else Modifier,
-            )
-            .padding(14.dp),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(emoji, fontSize = 18.sp)
-            if (badgeCount != null) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(9.dp)).background(badgeColor).padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text("+$badgeCount", style = FiniaText.LabelTiny, color = Color.White)
-                }
-            }
-        }
-        Text(label, style = FiniaText.Secondary, color = FiniaColors.TextSecondary, modifier = Modifier.padding(top = 14.dp))
-        Text(amount, style = FiniaText.RowTitleBold.copy(fontSize = 16.sp), color = amountColor, modifier = Modifier.padding(top = 2.dp))
     }
 }
