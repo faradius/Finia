@@ -36,6 +36,9 @@ import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.AccountView
 import com.devmastercrack.finia.presentation.finia.model.CardBackground
 import com.devmastercrack.finia.presentation.finia.model.CardNetwork
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardBorder
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardSheen
+import com.devmastercrack.finia.presentation.finia.model.isNoColorCard
 import com.devmastercrack.finia.presentation.finia.util.fmt
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -59,10 +62,18 @@ fun AccountCard(
         label = "accountCardAlpha",
     )
     val bgModifier = when (val bg = acc.cardBg) {
-        is CardBackground.Solid -> Modifier.background(bg.color)
+        is CardBackground.Solid ->
+            if (isNoColorCard(bg.color)) {
+                // "Sin color": slate green-gray with a soft sheen and a hairline light edge.
+                Modifier.background(FiniaColors.NoColorCardBg)
+                    .background(NoColorCardSheen)
+                    .border(1.dp, NoColorCardBorder, RoundedCornerShape(24.dp))
+            } else {
+                Modifier.background(bg.color)
+            }
         is CardBackground.Gradient -> Modifier.background(bg.brush)
     }
-    // Light cards ("Sin color" neutral, yellows…) carry dark text; they get a hairline border
+    // Light cards (yellows, pastels…) carry dark text; they get a hairline border
     // so they don't melt into the screen background, and dark-on-light details.
     val lightCard = acc.cardFg.luminance() < 0.5f
     Column(

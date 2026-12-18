@@ -74,7 +74,7 @@ object BankCapture {
             notify(context, item, "No supe a qué cuenta va. Tócalo para revisarlo.", withSave = false)
             return
         }
-        entry.finance().addTransactions(uid, txs)
+        entry.finance().addTransactions(uid, txs, store.accounts)
         store.remove(item.ids)
     }
 

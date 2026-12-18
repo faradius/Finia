@@ -3,6 +3,7 @@ package com.devmastercrack.finia.presentation.finia
 import androidx.compose.ui.graphics.Color
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.presentation.finia.model.Account
+import com.devmastercrack.finia.presentation.finia.model.AccountType
 import com.devmastercrack.finia.presentation.finia.model.AccountTypeFilter
 import com.devmastercrack.finia.presentation.finia.model.CreditPrimaryView
 import com.devmastercrack.finia.presentation.finia.model.Debt
@@ -40,9 +41,10 @@ fun deriveAccountView(acc: Account, primaryView: CreditPrimaryView): AccountView
         )
     }
     val capacidad = acc.capacidad ?: 0.0
-    val deudaTarjeta = acc.deudaTarjeta ?: 0.0
+    // Pagos o reembolsos mayores a lo usado no dejan "usado" en negativo.
+    val deudaTarjeta = maxOf(0.0, acc.deudaTarjeta ?: 0.0)
     val limite = acc.limite ?: 0.0
-    val gastadoCorte = acc.gastadoCorte ?: 0.0
+    val gastadoCorte = maxOf(0.0, acc.gastadoCorte ?: 0.0)
     val primIsCapacidad = primaryView == CreditPrimaryView.CAPACIDAD
     val primDenom = if (primIsCapacidad) capacidad else limite
     val primUsed = if (primIsCapacidad) deudaTarjeta else gastadoCorte
@@ -81,6 +83,23 @@ fun owedCount(debts: List<Debt>, settled: Set<Int>): Int =
 fun netWorth(accounts: List<Account>, debts: List<Debt>, settled: Set<Int>): Double {
     val accountsTotal = accounts.sumOf { if (it.isCredit) -(it.gastadoCorte ?: 0.0) else it.saldo }
     return accountsTotal + owedToMe(debts, settled) - iOwe(debts, settled)
+}
+
+/**
+ * "Saldo en las cuentas" de Inicio: solo el dinero que sí tienes, la suma del saldo de todas
+ * las cuentas de efectivo y tarjetas de débito. Sin tarjetas de crédito, deudas ni préstamos.
+ */
+fun accountsBalance(accounts: List<Account>): Double =
+    accounts.filter { it.tipo == AccountType.CASH || it.tipo == AccountType.DEBIT }.sumOf { it.saldo }
+
+/**
+ * Movimientos que cuentan para Ingresos/Gastos de Inicio: todos los registrados (no solo del
+ * mes) en cuentas de efectivo o débito. Sin tarjetas de crédito ni otras cuentas, y sin
+ * transferencias (solo mueven dinero entre tus cuentas).
+ */
+fun cashAndDebitTx(tx: List<Transaction>, accounts: List<Account>): List<Transaction> {
+    val ids = accounts.filter { it.tipo == AccountType.CASH || it.tipo == AccountType.DEBIT }.map { it.id }.toSet()
+    return tx.filter { it.cuentaId in ids && it.categoria != "Transferencia" }
 }
 
 fun totalIngresos(tx: List<Transaction>): Double = tx.filter { it.monto > 0 }.sumOf { it.monto }

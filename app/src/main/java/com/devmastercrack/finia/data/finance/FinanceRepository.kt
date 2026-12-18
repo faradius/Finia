@@ -7,8 +7,10 @@ import com.devmastercrack.finia.presentation.finia.model.Transaction
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.WriteBatch
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.channels.awaitClose
@@ -88,18 +90,52 @@ class FinanceRepository @Inject constructor(private val db: FirebaseFirestore) {
         if (txIds.isEmpty()) accounts(uid).document(id).delete().avisarSiFalla()
     }
 
-    /** Todos en un mismo lote: una transferencia nunca queda guardada a medias. */
-    fun addTransactions(uid: String, nuevas: List<Transaction>) {
+    /**
+     * Todos en un mismo lote, junto con el ajuste del saldo de cada cuenta: una transferencia
+     * nunca queda a medias y un movimiento nunca queda guardado sin mover su cuenta.
+     */
+    fun addTransactions(uid: String, nuevas: List<Transaction>, cuentas: List<Account>) {
         val ahora = System.currentTimeMillis()
         val lote = db.batch()
-        nuevas.forEach { lote.set(transactions(uid).document(), it.toCampos() + ("creado" to ahora)) }
+        nuevas.forEach {
+            lote.set(transactions(uid).document(), it.toCampos() + ("creado" to ahora))
+            lote.moverSaldo(uid, cuentas, it.cuentaId, it.monto)
+        }
         lote.commit().avisarSiFalla()
     }
 
-    fun updateTransaction(uid: String, tx: Transaction) =
-        transactions(uid).document(tx.id).set(tx.toCampos(), SetOptions.merge()).avisarSiFalla()
+    /** Deshace el efecto de [anterior] en su cuenta y aplica el de [tx] (puede ser otra cuenta). */
+    fun updateTransaction(uid: String, anterior: Transaction?, tx: Transaction, cuentas: List<Account>) {
+        val lote = db.batch()
+        lote.set(transactions(uid).document(tx.id), tx.toCampos(), SetOptions.merge())
+        if (anterior != null) lote.moverSaldo(uid, cuentas, anterior.cuentaId, -anterior.monto)
+        lote.moverSaldo(uid, cuentas, tx.cuentaId, tx.monto)
+        lote.commit().avisarSiFalla()
+    }
 
-    fun deleteTransaction(uid: String, id: String) = transactions(uid).document(id).delete().avisarSiFalla()
+    /** Borra el movimiento y le devuelve su monto a la cuenta. */
+    fun deleteTransaction(uid: String, tx: Transaction, cuentas: List<Account>) {
+        val lote = db.batch()
+        lote.delete(transactions(uid).document(tx.id))
+        lote.moverSaldo(uid, cuentas, tx.cuentaId, -tx.monto)
+        lote.commit().avisarSiFalla()
+    }
+
+    /**
+     * [monto] con signo (negativo = gasto). Efectivo/ahorro/débito: suma al saldo. Crédito: un
+     * gasto aumenta lo usado del corte y la deuda de la tarjeta; un ingreso (pago o reembolso)
+     * los baja. Con incrementos atómicos para no pisar otros cambios hechos al mismo tiempo.
+     */
+    private fun WriteBatch.moverSaldo(uid: String, cuentas: List<Account>, cuentaId: String, monto: Double) {
+        val cuenta = cuentas.find { it.id == cuentaId } ?: return
+        if (monto == 0.0) return
+        val ref = accounts(uid).document(cuentaId)
+        if (cuenta.isCredit) {
+            update(ref, mapOf("gastadoCorte" to FieldValue.increment(-monto), "deudaTarjeta" to FieldValue.increment(-monto)))
+        } else {
+            update(ref, "saldo", FieldValue.increment(monto))
+        }
+    }
 
     fun addCategory(uid: String, category: FiniaCategory) = crear(categories(uid), category.toCampos())
 

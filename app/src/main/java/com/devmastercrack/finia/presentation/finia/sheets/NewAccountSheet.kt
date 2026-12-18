@@ -46,6 +46,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import com.devmastercrack.finia.presentation.finia.model.accountCardBgFor
 import com.devmastercrack.finia.presentation.finia.model.accountCardFgFor
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardBorder
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardSheen
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -534,10 +536,12 @@ private fun IconCircle(emoji: String, color: Color, open: Boolean, onClick: () -
             .size(54.dp)
             .clip(shape)
             .background(animatedColor)
+            .then(if (color == Color.Transparent) Modifier.background(NoColorCardSheen) else Modifier)
             .border(
                 if (open) 3.dp else 1.dp,
                 when {
                     open -> GreenSoft
+                    color == Color.Transparent -> NoColorCardBorder
                     lightCard -> FiniaColors.BorderSubtle
                     else -> Color.Transparent
                 },
