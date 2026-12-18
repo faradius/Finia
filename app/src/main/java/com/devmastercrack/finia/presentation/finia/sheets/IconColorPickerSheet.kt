@@ -36,18 +36,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.components.SheetHandle
 
-private const val IconsPerRow = 4
+private const val IconsPerRow = 8
 
 /**
- * "Ícono y color": big preview of the account circle, a roomy icon grid and a row of
- * color swatches. Each pick applies right away; "Listo" closes the sheet.
+ * "Ícono y color": compact, content-height sheet — small live preview beside the title,
+ * a dense icon grid and a row of color swatches. Each pick applies right away; "Listo" closes it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,35 +77,40 @@ fun IconColorPickerSheet(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) { SheetHandle() }
-                Text(
-                    "Ícono y color",
-                    style = FiniaText.SheetTitle,
-                    color = FiniaColors.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
 
-                Box(
-                    Modifier.padding(top = 18.dp).size(88.dp).clip(CircleShape).background(previewColor),
-                    contentAlignment = Alignment.Center,
-                ) { Text(emoji, fontSize = 40.sp) }
+                // Compact header: live preview next to the title instead of a big centered circle.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(previewColor),
+                        contentAlignment = Alignment.Center,
+                    ) { Text(emoji, fontSize = 24.sp) }
+                    Text(
+                        "Ícono y color",
+                        style = FiniaText.SheetTitle,
+                        color = FiniaColors.TextPrimary,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
 
-                SectionLabel("Ícono", Modifier.padding(top = 22.dp))
-                Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SectionLabel("Ícono", Modifier.padding(top = 14.dp))
+                Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     icons.chunked(IconsPerRow).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             row.forEach { e ->
                                 val sel = e == emoji
                                 Box(
                                     Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(18.dp))
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(if (sel) SheetAccentSoft else FiniaColors.SurfaceNeutral)
-                                        .border(2.dp, if (sel) SheetAccent else Color.Transparent, RoundedCornerShape(18.dp))
+                                        .border(2.dp, if (sel) SheetAccent else Color.Transparent, RoundedCornerShape(12.dp))
                                         .clickable(onClickLabel = "Elegir ícono") { onPickEmoji(e) },
                                     contentAlignment = Alignment.Center,
-                                ) { Text(e, fontSize = 28.sp) }
+                                ) { Text(e, fontSize = 20.sp) }
                             }
                             // Keep cells the same size on an incomplete last row.
                             repeat(IconsPerRow - row.size) { Box(Modifier.weight(1f)) }
@@ -114,22 +118,22 @@ fun IconColorPickerSheet(
                     }
                 }
 
-                SectionLabel("Color", Modifier.padding(top = 22.dp))
+                SectionLabel("Color", Modifier.padding(top = 14.dp))
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     colors.forEach { c ->
                         val sel = c == color
                         Box(
                             Modifier
-                                .size(42.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
                                 .background(c)
                                 .clickable(onClickLabel = "Elegir color") { onPickColor(c) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Color.White, modifier = Modifier.size(22.dp))
+                            if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -137,7 +141,7 @@ fun IconColorPickerSheet(
 
             Button(
                 onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp).height(52.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 10.dp).height(48.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SheetAccent),
             ) {
