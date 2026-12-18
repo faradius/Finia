@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,8 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devmastercrack.finia.core.theme.FiniaColors
@@ -95,8 +94,7 @@ fun IconColorPickerSheet(
                     )
                 }
 
-                SectionLabel("Ícono", Modifier.padding(top = 14.dp))
-                Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     icons.chunked(IconsPerRow).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             row.forEach { e ->
@@ -118,9 +116,14 @@ fun IconColorPickerSheet(
                     }
                 }
 
-                SectionLabel("Color", Modifier.padding(top = 14.dp))
+                // Icons and colors are told apart by a subtle hairline, not by repeated labels.
+                HorizontalDivider(
+                    Modifier.padding(top = 14.dp),
+                    thickness = 1.dp,
+                    color = FiniaColors.BorderSubtle2,
+                )
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
+                    Modifier.fillMaxWidth().padding(top = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     colors.forEach { c ->
@@ -149,14 +152,4 @@ fun IconColorPickerSheet(
             }
         }
     }
-}
-
-@Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-        color = Color(0xFF7C7F78),
-        modifier = modifier.fillMaxWidth(),
-    )
 }
