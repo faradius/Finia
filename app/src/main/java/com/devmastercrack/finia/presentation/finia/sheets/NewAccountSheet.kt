@@ -253,12 +253,6 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
 private val SmallLabel = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 14.sp)
 private val FieldText = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, color = FiniaColors.TextPrimary)
 
-private fun networkLabel(n: CardNetwork) = when (n) {
-    CardNetwork.VISA -> "Visa"
-    CardNetwork.MASTERCARD -> "Mastercard"
-    CardNetwork.OTHER -> "Amex"
-}
-
 @Composable
 private fun FieldGap() = Spacer(Modifier.height(12.dp))
 
@@ -453,60 +447,28 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
 }
 
 /**
- * Shows only the chosen network as a chip ("Visa" by default); tapping it opens the
- * chips to pick another one, and choosing closes them again.
+ * Row with the chosen network's badge and name ("Visa" by default); tapping it opens
+ * the "Elige la red" sheet, styled like the bank picker.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NetworkPicker(selected: CardNetwork, onSelect: (CardNetwork) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (open) {
-            CardNetwork.entries.forEach { n ->
-                SelectChip(networkLabel(n), n == selected) {
-                    onSelect(n)
-                    open = false
-                }
-            }
-        } else {
-            FieldShell(leadingIcon = Icons.Filled.CreditCard, onClick = { open = true }) {
-                LabeledContent("Red", filled = true, focused = false) {
-                    Text(networkLabel(selected), style = FieldText, color = FiniaColors.TextPrimary)
-                }
-                RowArrow()
-            }
-        }
+    if (open) {
+        NetworkPickerSheet(
+            selected = selected,
+            onPick = {
+                open = false
+                onSelect(it)
+            },
+            onDismiss = { open = false },
+        )
     }
-}
-
-@Composable
-private fun SelectChip(label: String, selected: Boolean, trailingArrow: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) GreenSoft else Color.White)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) SheetGreen else FieldBorder, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(start = 18.dp, end = if (trailingArrow) 10.dp else 18.dp, top = 11.dp, bottom = 11.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                label,
-                style = TextStyle(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 15.sp),
-                color = if (selected) SheetGreen else FiniaColors.TextPrimary,
-            )
-            if (trailingArrow) {
-                Icon(
-                    Icons.Filled.KeyboardArrowDown,
-                    contentDescription = "Cambiar red",
-                    tint = SheetGreen,
-                    modifier = Modifier.padding(start = 4.dp).size(20.dp),
-                )
-            }
+    FieldShell(focused = open, onClick = { open = true }) {
+        Box(Modifier.padding(end = 12.dp)) { NetworkBadge(selected, size = 28.dp) }
+        LabeledContent("Red", filled = true, focused = false) {
+            Text(selected.label(), style = FieldText, color = FiniaColors.TextPrimary)
         }
+        RowArrow(open = open)
     }
 }
 
