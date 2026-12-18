@@ -354,7 +354,7 @@ class FiniaViewModel @Inject constructor(
             newAccountOpen = true, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountEmojiPickerOpen = false, newAccountCapacidad = "", newAccountUsado = "",
             newAccountCorte = "", newAccountPago = "", newAccountNetwork = CardNetwork.VISA,
-            newAccountColor = Color(0xFFD6457A), newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
         )
     }
     fun closeNewAccountSheet() = _state.update { it.copy(newAccountOpen = false) }
@@ -414,7 +414,7 @@ class FiniaViewModel @Inject constructor(
         _state.value = s.copy(
             newAccountOpen = false, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountCapacidad = "", newAccountUsado = "", newAccountCorte = "", newAccountPago = "",
-            newAccountColor = Color(0xFFD6457A), newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
         )
     }
 

@@ -69,17 +69,17 @@ import com.devmastercrack.finia.presentation.finia.model.NewAccountEmojiOptions
 import com.devmastercrack.finia.presentation.finia.util.cleanAmountInput
 import com.devmastercrack.finia.presentation.finia.util.num
 
-/** Pink used across this sheet — it deliberately carries no green. */
-val NewAccountPink = Color(0xFFD6457A)
-private val PinkSoft = Color(0xFFFBE7EF)
-private val FieldBorder = Color(0xFFE9E3E6)
+/** Finia's green (buttons, FAB, tabs) — the accent of this whole sheet. */
+private val SheetGreen = FiniaColors.Accent
+private val GreenSoft = FiniaColors.AccentSoft
+private val FieldBorder = FiniaColors.BorderSubtle
 private val LabelColor = Color(0xFF3B3E38)
 private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
-/** Colors offered in "Color e ícono" (no green on this sheet). */
+/** Colors offered for the account's icon circle; Finia green comes first (default). */
 private val SheetSwatches = listOf(
-    NewAccountPink, Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
+    SheetGreen, Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
     Color(0xFF7B4FBF), Color(0xFF1A1C19),
 )
 
@@ -91,12 +91,6 @@ private val SheetBanks = listOf(
 private const val OtherBank = "Otro banco…"
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
-
-private fun typeLabel(t: AccountType) = when (t) {
-    AccountType.CREDIT -> "Tarjeta de crédito"
-    AccountType.DEBIT -> "Débito"
-    else -> "Efectivo"
-}
 
 /**
  * Name the new account will get: the nickname if there is one, otherwise the bank
@@ -155,15 +149,36 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
 
                 TypeTabs(tipo, Modifier.padding(top = 16.dp)) { vm.setNewAccountTipo(it) }
 
-                // Type card: carries the chosen color and icon, tap to change them.
-                TypeCard(
-                    emoji = state.newAccountEmoji,
-                    color = state.newAccountColor,
-                    title = typeLabel(tipo),
-                    open = state.newAccountEmojiPickerOpen,
-                    onClick = vm::toggleNewAccountEmojiPicker,
-                    modifier = Modifier.padding(top = 18.dp),
-                )
+                // Icon circle (tap = color and icon) with the account name right beside it.
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    IconCircle(
+                        emoji = state.newAccountEmoji,
+                        color = state.newAccountColor,
+                        open = state.newAccountEmojiPickerOpen,
+                        onClick = vm::toggleNewAccountEmojiPicker,
+                    )
+                    Column(Modifier.weight(1f)) {
+                        FieldLabel("Nombre de la cuenta (opcional)")
+                        TextBox(
+                            value = state.newAccountName,
+                            onChange = vm::onNewAccountNameChange,
+                            placeholder = when (tipo) {
+                                AccountType.CREDIT -> "Ej: Oro, Platino"
+                                AccountType.DEBIT -> "Ej: Nómina, Ahorro"
+                                else -> "Ej: Cartera, Alcancía"
+                            },
+                            capitalization = KeyboardCapitalization.Sentences,
+                            isError = nombreRepetido,
+                        )
+                    }
+                }
+                if (nombreRepetido) {
+                    HelpText("Ya tienes una cuenta con ese nombre. Ponle otro.", FiniaColors.Danger)
+                }
                 if (state.newAccountEmojiPickerOpen) {
                     ColorIconPicker(state, vm, Modifier.padding(top = 10.dp))
                 }
@@ -171,22 +186,6 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                 if (hasBank) {
                     FieldLabel("Banco")
                     BankDropdown(state.newAccountBanco, vm::onNewAccountBancoChange)
-                }
-
-                FieldLabel(if (hasBank) "Apodo (opcional)" else "Nombre (opcional)")
-                TextBox(
-                    value = state.newAccountName,
-                    onChange = vm::onNewAccountNameChange,
-                    placeholder = when (tipo) {
-                        AccountType.CREDIT -> "Ej: Oro, Platino"
-                        AccountType.DEBIT -> "Ej: Nómina, Ahorro"
-                        else -> "Ej: Cartera, Alcancía"
-                    },
-                    capitalization = KeyboardCapitalization.Sentences,
-                    isError = nombreRepetido,
-                )
-                if (nombreRepetido) {
-                    HelpText("Ya tienes una cuenta con ese nombre. Ponle otro apodo.", FiniaColors.Danger)
                 }
 
                 if (hasBank) {
@@ -243,8 +242,8 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                     onClick = vm::addNewAccount,
                     enabled = !disabled,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = NewAccountPink,
-                        disabledContainerColor = NewAccountPink.copy(alpha = 0.4f),
+                        containerColor = SheetGreen,
+                        disabledContainerColor = SheetGreen.copy(alpha = 0.4f),
                     ),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.weight(1.4f).height(54.dp),
@@ -290,7 +289,7 @@ private fun FieldShell(
 ) {
     val borderColor = when {
         isError -> FiniaColors.Danger
-        focused -> NewAccountPink
+        focused -> SheetGreen
         else -> FieldBorder
     }
     Row(
@@ -351,7 +350,7 @@ private fun AmountBox(value: String, onChange: (String) -> Unit, isError: Boolea
         keyboardType = KeyboardType.Decimal,
         isError = isError,
         visualTransformation = CurrencyVisualTransformation,
-        trailing = { Text("MXN", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = NewAccountPink) },
+        trailing = { Text("MXN", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = SheetGreen) },
     )
 }
 
@@ -370,7 +369,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
                 Text(
                     "Lista",
                     style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                    color = NewAccountPink,
+                    color = SheetGreen,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
                         custom = false
                         onChange("")
@@ -393,7 +392,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
             Icon(
                 if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
-                tint = NewAccountPink,
+                tint = SheetGreen,
             )
         }
         DropdownMenu(
@@ -410,7 +409,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
                         Text(
                             b,
                             style = FieldText.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
-                            color = if (b == OtherBank || sel) NewAccountPink else FiniaColors.TextPrimary,
+                            color = if (b == OtherBank || sel) SheetGreen else FiniaColors.TextPrimary,
                         )
                     },
                     onClick = {
@@ -458,8 +457,8 @@ private fun SelectChip(label: String, selected: Boolean, trailingArrow: Boolean 
     Box(
         Modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) PinkSoft else Color.White)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) NewAccountPink else FieldBorder, RoundedCornerShape(14.dp))
+            .background(if (selected) GreenSoft else Color.White)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) SheetGreen else FieldBorder, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(start = 18.dp, end = if (trailingArrow) 10.dp else 18.dp, top = 11.dp, bottom = 11.dp),
     ) {
@@ -467,13 +466,13 @@ private fun SelectChip(label: String, selected: Boolean, trailingArrow: Boolean 
             Text(
                 label,
                 style = TextStyle(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 15.sp),
-                color = if (selected) NewAccountPink else FiniaColors.TextPrimary,
+                color = if (selected) SheetGreen else FiniaColors.TextPrimary,
             )
             if (trailingArrow) {
                 Icon(
                     Icons.Filled.KeyboardArrowDown,
                     contentDescription = "Cambiar red",
-                    tint = NewAccountPink,
+                    tint = SheetGreen,
                     modifier = Modifier.padding(start = 4.dp).size(20.dp),
                 )
             }
@@ -500,48 +499,29 @@ private fun TypeTabs(selected: AccountType, modifier: Modifier = Modifier, onSel
                 Text(
                     label,
                     style = FiniaText.ChipMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
-                    color = if (sel) NewAccountPink else FiniaColors.TextPrimary,
+                    color = if (sel) SheetGreen else FiniaColors.TextPrimary,
                 )
             }
         }
     }
 }
 
-/** Card for the account type, tinted with the chosen color; tap to change color and icon. */
+/**
+ * Round icon in the account's color, same height as the name field beside it.
+ * Tapping it opens (or closes) the color and icon picker.
+ */
 @Composable
-private fun TypeCard(
-    emoji: String,
-    color: Color,
-    title: String,
-    open: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(color.copy(alpha = 0.09f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+private fun IconCircle(emoji: String, color: Color, open: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(54.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(if (open) 3.dp else 0.dp, if (open) GreenSoft else Color.Transparent, CircleShape)
+            .clickable(onClickLabel = "Cambiar color e ícono", onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color), contentAlignment = Alignment.Center) {
-            Text(emoji, fontSize = 20.sp)
-        }
-        Text(
-            title,
-            style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp),
-            color = FiniaColors.TextPrimary,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            if (open) "Listo" else "Color e ícono",
-            style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-            color = NewAccountPink,
-        )
+        Text(emoji, fontSize = 24.sp)
     }
 }
 
