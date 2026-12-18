@@ -201,10 +201,10 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
 
                 if (isCredit) {
                     FieldGap()
-                    AmountBox("Límite", state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
+                    AmountBox("Límite de crédito", state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
 
                     FieldGap()
-                    AmountBox("Deuda", state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
+                    AmountBox("Monto usado", state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
                     if (usadoOver) {
                         HelpText("Supera el límite.", FiniaColors.Danger)
                     }
