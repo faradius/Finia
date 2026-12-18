@@ -47,14 +47,18 @@ fun Account.toCampos(): Campos = mapOf(
 
 fun Campos.toAccount(id: String): Account {
     val tipo = enumeracion<AccountType>("tipo") ?: AccountType.CASH
+    // Accounts saved with the old pale "Sin color" card come back as the current one.
+    val legacyNoColor = color("colorTarjeta") == FiniaColors.LegacyNoColorCardBg
     return Account(
         id = id,
         nombre = texto("nombre").orEmpty(),
         tipo = tipo,
         emoji = texto("emoji") ?: defaultEmojiFor(tipo),
         iconBg = color("colorIcono") ?: FiniaColors.PastelBlue,
-        cardBg = CardBackground.Solid(color("colorTarjeta") ?: FiniaColors.Accent),
-        cardFg = color("colorTexto") ?: FiniaColors.DebitCardFg,
+        cardBg = CardBackground.Solid(
+            if (legacyNoColor) FiniaColors.NoColorCardBg else color("colorTarjeta") ?: FiniaColors.Accent,
+        ),
+        cardFg = if (legacyNoColor) FiniaColors.NoColorCardFg else color("colorTexto") ?: FiniaColors.DebitCardFg,
         saldo = numero("saldo") ?: 0.0,
         saldoInicial = numero("saldoInicial") ?: 0.0,
         digitos = texto("digitos"),

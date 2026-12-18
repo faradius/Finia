@@ -55,6 +55,20 @@ fun CardBackground.solidOrFallback(): Color = when (this) {
     is CardBackground.Gradient -> FiniaColors.GoldCardGradientEnd
 }
 
+/** True when [color] is the "Sin color" card (current or the old pale gray one). */
+fun isNoColorCard(color: Color): Boolean =
+    color == FiniaColors.NoColorCardBg || color == FiniaColors.LegacyNoColorCardBg
+
+/** Soft sheen laid over the "Sin color" card: a touch lighter on top, deeper at the bottom. */
+val NoColorCardSheen: Brush = Brush.linearGradient(
+    0f to Color.White.copy(alpha = 0.09f),
+    0.55f to Color.Transparent,
+    1f to Color.Black.copy(alpha = 0.16f),
+)
+
+/** Hairline light border that outlines the "Sin color" card against the light screen. */
+val NoColorCardBorder: Color = Color.White.copy(alpha = 0.10f)
+
 fun defaultEmojiFor(type: AccountType): String = when (type) {
     AccountType.CASH -> "💵"
     AccountType.SAVINGS -> "🐷"
@@ -78,11 +92,11 @@ fun newAccountIconColorFor(type: AccountType): Color = when (type) {
  * "Sin color" ([Color.Transparent]) gives the neutral card.
  */
 fun accountCardBgFor(picked: Color): Color =
-    if (picked == Color.Transparent) FiniaColors.NeutralCardBg else picked
+    if (picked == Color.Transparent) FiniaColors.NoColorCardBg else picked
 
 /** Readable text color on top of [accountCardBgFor]: dark on light cards, cream on dark ones. */
 fun accountCardFgFor(picked: Color): Color = when {
-    picked == Color.Transparent -> FiniaColors.NeutralCardFg
+    picked == Color.Transparent -> FiniaColors.NoColorCardFg
     picked.luminance() > 0.35f -> FiniaColors.NeutralCardFg
     else -> FiniaColors.DebitCardFg
 }

@@ -46,6 +46,8 @@ import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.components.SheetHandle
 import com.devmastercrack.finia.presentation.finia.model.accountCardBgFor
 import com.devmastercrack.finia.presentation.finia.model.accountCardFgFor
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardBorder
+import com.devmastercrack.finia.presentation.finia.model.NoColorCardSheen
 import androidx.compose.ui.graphics.luminance
 
 private const val IconsPerRow = 8
@@ -66,7 +68,16 @@ fun CardColorPreview(emoji: String, color: Color, modifier: Modifier = Modifier)
             .size(width = 76.dp, height = 48.dp)
             .clip(shape)
             .background(bg)
-            .border(1.dp, if (light) FiniaColors.BorderSubtle else Color.Transparent, shape)
+            .then(if (color == Color.Transparent) Modifier.background(NoColorCardSheen) else Modifier)
+            .border(
+                1.dp,
+                when {
+                    color == Color.Transparent -> NoColorCardBorder
+                    light -> FiniaColors.BorderSubtle
+                    else -> Color.Transparent
+                },
+                shape,
+            )
             .semantics { contentDescription = if (color == Color.Transparent) "Tarjeta sin color" else "Tarjeta con el color elegido" }
             .padding(7.dp),
     ) {
