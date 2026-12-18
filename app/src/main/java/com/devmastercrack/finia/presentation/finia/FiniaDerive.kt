@@ -3,6 +3,7 @@ package com.devmastercrack.finia.presentation.finia
 import androidx.compose.ui.graphics.Color
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.presentation.finia.model.Account
+import com.devmastercrack.finia.presentation.finia.model.AccountType
 import com.devmastercrack.finia.presentation.finia.model.AccountTypeFilter
 import com.devmastercrack.finia.presentation.finia.model.CreditPrimaryView
 import com.devmastercrack.finia.presentation.finia.model.Debt
@@ -83,6 +84,13 @@ fun netWorth(accounts: List<Account>, debts: List<Debt>, settled: Set<Int>): Dou
     val accountsTotal = accounts.sumOf { if (it.isCredit) -(it.gastadoCorte ?: 0.0) else it.saldo }
     return accountsTotal + owedToMe(debts, settled) - iOwe(debts, settled)
 }
+
+/**
+ * "Saldo en las cuentas" de Inicio: solo el dinero que sí tienes, la suma del saldo de todas
+ * las cuentas de efectivo y tarjetas de débito. Sin tarjetas de crédito, deudas ni préstamos.
+ */
+fun accountsBalance(accounts: List<Account>): Double =
+    accounts.filter { it.tipo == AccountType.CASH || it.tipo == AccountType.DEBIT }.sumOf { it.saldo }
 
 fun totalIngresos(tx: List<Transaction>): Double = tx.filter { it.monto > 0 }.sumOf { it.monto }
 fun totalGastos(tx: List<Transaction>): Double = tx.filter { it.monto < 0 }.sumOf { -it.monto }

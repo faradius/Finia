@@ -69,9 +69,9 @@ import com.devmastercrack.finia.presentation.finia.components.FabHintEmptyState
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.MovementsEmptyState
 import com.devmastercrack.finia.presentation.finia.components.RecentMovementRow
+import com.devmastercrack.finia.presentation.finia.accountsBalance
 import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
-import com.devmastercrack.finia.presentation.finia.netWorth
 import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.util.MESES_FULL
@@ -80,9 +80,9 @@ import com.devmastercrack.finia.presentation.finia.util.monthAt
 
 @Composable
 fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
-    val netWorth = remember(state.accounts, state.debts, state.settledDebtIds) {
-        netWorth(state.accounts, state.debts, state.settledDebtIds)
-    }
+    // Recomputed whenever the accounts list changes (Firestore pushes the new saldo as soon as
+    // a movement is saved, edited or deleted), so Inicio updates without restarting.
+    val accountsBalance = remember(state.accounts) { accountsBalance(state.accounts) }
     val month = monthAt(state.homeScreenMonthOffset)
     val monthLabel = MESES_FULL[month.monthValue - 1]
     val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }
@@ -206,7 +206,7 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                 }
             }
             Text(
-                if (state.showBalance) fmt(netWorth) else "••••••",
+                if (state.showBalance) fmt(accountsBalance) else "••••••",
                 style = FiniaText.AmountXL, color = FiniaColors.TextPrimary,
                 modifier = Modifier.padding(top = 6.dp),
             )
