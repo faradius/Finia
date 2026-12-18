@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.outlined.CreditCard
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.rounded.ArrowDownward
@@ -94,7 +93,7 @@ private val GreenSoft = FiniaColors.AccentSoft
  * Account detail sheet (tap a card in Mis cuentas). View mode: header with the account's icon tile,
  * name and type, the balance big in dark green, and the Gastos/Abonos/Transf. summary chips.
  * Edit mode (pencil) follows "Nueva cuenta": icon tile + name field, type and balance fields,
- * a green "Guardar" and a secondary "Eliminar".
+ * a green "Guardar" and a secondary "Cancelar" (deleting lives on the card's long-press).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +104,6 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
     val gastosCount = detailTx.count { it.monto < 0 }
     val ingresosCount = detailTx.count { it.monto > 0 }
     val transferCount = detailTx.count { it.categoria == "Transferencia" }
-    var confirmDelete by remember { mutableStateOf(false) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Cap how tall the sheet can grow (credit cards show extra sections) while letting short
@@ -137,7 +135,7 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
                 Spacer(Modifier.height(4.dp))
             }
 
-            // Fixed footer: "Pagar tarjeta" in view mode (credit), Eliminar / Guardar in edit mode.
+            // Fixed footer: "Pagar tarjeta" in view mode (credit), Cancelar / Guardar in edit mode.
             if (state.accountEditMode) {
                 Row(
                     Modifier
@@ -147,9 +145,8 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TextButton(onClick = { confirmDelete = true }, modifier = Modifier.weight(0.9f).height(54.dp)) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = FiniaColors.Danger, modifier = Modifier.size(20.dp))
-                        Text("Eliminar", style = FiniaText.Button.copy(fontSize = 15.sp), color = FiniaColors.Danger, modifier = Modifier.padding(start = 6.dp))
+                    TextButton(onClick = vm::cancelAccountEdit, modifier = Modifier.weight(0.9f).height(54.dp)) {
+                        Text("Cancelar", style = FiniaText.Button.copy(fontSize = 15.sp), color = FiniaColors.TextMuted)
                     }
                     Button(
                         onClick = vm::toggleAccountEditMode,
@@ -177,19 +174,6 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
                 Spacer(Modifier.navigationBarsPadding().height(20.dp))
             }
         }
-    }
-
-    if (confirmDelete) {
-        DeleteAccountSheet(
-            account = acc,
-            movimientos = detailTx.size,
-            onConfirm = {
-                confirmDelete = false
-                vm.deleteAccount(acc.id)
-                vm.closeAccountConfig()
-            },
-            onDismiss = { confirmDelete = false },
-        )
     }
 }
 

@@ -316,6 +316,11 @@ class FiniaViewModel @Inject constructor(
     fun setCreditPrimaryView(view: CreditPrimaryView) = _state.update { it.copy(creditPrimaryView = view) }
 
     fun toggleEmojiPicker() = _state.update { it.copy(accountEmojiPickerOpen = !it.accountEmojiPickerOpen, tipoPickerOpen = false) }
+    /** Leaves edit mode discarding the drafted name/type/balance; back to the detail view. */
+    fun cancelAccountEdit() = _state.update {
+        it.copy(accountEditMode = false, accountEmojiPickerOpen = false, tipoPickerOpen = false)
+    }
+
     fun selectAccountEmoji(emoji: String) {
         val s = _state.value
         s.accounts.find { it.id == s.accountConfigOpen }?.let { acc ->
