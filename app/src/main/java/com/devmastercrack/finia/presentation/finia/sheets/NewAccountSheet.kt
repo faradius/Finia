@@ -78,7 +78,6 @@ import com.devmastercrack.finia.presentation.finia.util.num
 private val SheetGreen = FiniaColors.Accent
 private val GreenSoft = FiniaColors.AccentSoft
 private val FieldBorder = FiniaColors.BorderSubtle
-private val LabelColor = Color(0xFF3B3E38)
 private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
@@ -156,8 +155,8 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
 
                 // Icon circle (tap = color and icon) with the account name right beside it.
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 2.dp),
-                    verticalAlignment = Alignment.Bottom,
+                    Modifier.fillMaxWidth().padding(top = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     IconCircle(
@@ -167,15 +166,10 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                         onClick = vm::toggleNewAccountEmojiPicker,
                     )
                     Column(Modifier.weight(1f)) {
-                        FieldLabel("Nombre")
                         TextBox(
                             value = state.newAccountName,
                             onChange = vm::onNewAccountNameChange,
-                            placeholder = when (tipo) {
-                                AccountType.CREDIT -> "Ej. Oro"
-                                AccountType.DEBIT -> "Ej. Nómina"
-                                else -> "Ej. Cartera"
-                            },
+                            label = "Nombre",
                             capitalization = KeyboardCapitalization.Sentences,
                             isError = nombreRepetido,
                         )
@@ -189,38 +183,37 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                 }
 
                 if (hasBank) {
-                    FieldLabel("Banco")
+                    FieldGap()
                     BankDropdown(state.newAccountBanco, vm::onNewAccountBancoChange)
                 }
 
                 if (hasBank) {
-                    FieldLabel("Red")
+                    FieldGap()
                     NetworkPicker(state.newAccountNetwork, vm::setNewAccountNetwork)
                 }
 
                 if (isCredit) {
-                    FieldLabel("Límite")
-                    AmountBox(state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
+                    FieldGap()
+                    AmountBox("Límite", state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
 
-                    FieldLabel("Deuda")
-                    AmountBox(state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
+                    FieldGap()
+                    AmountBox("Deuda", state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
                     if (usadoOver) {
                         HelpText("Supera el límite.", FiniaColors.Danger)
                     }
 
+                    FieldGap()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("Corte")
-                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Día", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
+                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Corte", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
                         }
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("Pago")
-                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Día", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
+                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Pago", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
                         }
                     }
                 } else {
-                    FieldLabel("Saldo")
-                    AmountBox(state.newAccountSaldo, { vm.onNewAccountSaldoChange(cleanAmountInput(it)) })
+                    FieldGap()
+                    AmountBox("Saldo", state.newAccountSaldo, { vm.onNewAccountSaldoChange(cleanAmountInput(it)) })
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -257,6 +250,7 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
     }
 }
 
+private val SmallLabel = TextStyle(fontWeight = FontWeight.Medium, fontSize = 11.5.sp, lineHeight = 14.sp)
 private val FieldText = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, color = FiniaColors.TextPrimary)
 
 private fun networkLabel(n: CardNetwork) = when (n) {
@@ -266,13 +260,25 @@ private fun networkLabel(n: CardNetwork) = when (n) {
 }
 
 @Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text,
-        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-        color = LabelColor,
-        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-    )
+private fun FieldGap() = Spacer(Modifier.height(12.dp))
+
+/**
+ * One text per field: the label sits inside as a placeholder while the field is
+ * empty, and shrinks to a small caption above the value once there is one.
+ */
+@Composable
+private fun RowScope.LabeledContent(label: String, filled: Boolean, focused: Boolean, value: @Composable () -> Unit) {
+    Column(Modifier.weight(1f).padding(vertical = 7.dp), verticalArrangement = Arrangement.Center) {
+        if (filled || focused) {
+            Text(label, style = SmallLabel, color = if (focused) SheetGreen else HelpColor)
+            value()
+        } else {
+            Box(contentAlignment = Alignment.CenterStart) {
+                Text(label, style = FieldText, color = HintColor)
+                value()
+            }
+        }
+    }
 }
 
 @Composable
@@ -335,7 +341,7 @@ private fun RowArrow(open: Boolean = false) {
 private fun TextBox(
     value: String,
     onChange: (String) -> Unit,
-    placeholder: String,
+    label: String,
     keyboardType: KeyboardType = KeyboardType.Text,
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Words,
     isError: Boolean = false,
@@ -358,10 +364,7 @@ private fun TextBox(
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->
             FieldShell(focused = focused, isError = isError, leadingIcon = leadingIcon) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(placeholder, style = FieldText, color = HintColor)
-                    inner()
-                }
+                LabeledContent(label, filled = value.isNotEmpty(), focused = focused) { inner() }
                 if (trailing != null) trailing()
             }
         },
@@ -369,11 +372,11 @@ private fun TextBox(
 }
 
 @Composable
-private fun AmountBox(value: String, onChange: (String) -> Unit, isError: Boolean = false) {
+private fun AmountBox(label: String, value: String, onChange: (String) -> Unit, isError: Boolean = false) {
     TextBox(
         value = value,
         onChange = onChange,
-        placeholder = "$0",
+        label = label,
         keyboardType = KeyboardType.Decimal,
         isError = isError,
         visualTransformation = CurrencyVisualTransformation,
@@ -392,7 +395,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
         TextBox(
             value = banco,
             onChange = onChange,
-            placeholder = "Nombre del banco",
+            label = "Banco",
             leadingIcon = Icons.Filled.AccountBalance,
             trailing = {
                 Text(
@@ -412,12 +415,9 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
 
     Box {
         FieldShell(focused = expanded, leadingIcon = Icons.Filled.AccountBalance, onClick = { expanded = true }) {
-            Text(
-                banco.ifBlank { "Elige banco" },
-                style = FieldText,
-                color = if (banco.isBlank()) HintColor else FiniaColors.TextPrimary,
-                modifier = Modifier.weight(1f),
-            )
+            LabeledContent("Banco", filled = banco.isNotBlank(), focused = false) {
+                if (banco.isNotBlank()) Text(banco, style = FieldText, color = FiniaColors.TextPrimary)
+            }
             RowArrow(open = expanded)
         }
         DropdownMenu(
@@ -473,7 +473,9 @@ private fun NetworkPicker(selected: CardNetwork, onSelect: (CardNetwork) -> Unit
             }
         } else {
             FieldShell(leadingIcon = Icons.Filled.CreditCard, onClick = { open = true }) {
-                Text(networkLabel(selected), style = FieldText, modifier = Modifier.weight(1f))
+                LabeledContent("Red", filled = true, focused = false) {
+                    Text(networkLabel(selected), style = FieldText, color = FiniaColors.TextPrimary)
+                }
                 RowArrow()
             }
         }
