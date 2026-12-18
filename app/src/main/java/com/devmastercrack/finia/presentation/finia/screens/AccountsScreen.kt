@@ -88,11 +88,19 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // needed, so there's nothing stale left to animate through.
     val listState = key(state.accountTypeFilter) { rememberLazyListState() }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    // Every carousel card (accounts and the trailing "Agregar cuenta") spans the full screen
-    // width minus the same 20dp side margins as the Todo/Cuentas/Tarjetas tabs above, so the
-    // centered card lines up exactly with them instead of a fixed 296dp hugging the left edge.
-    val cardWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 40.dp)
-        .coerceAtLeast(240.dp)
+    // With accounts, every carousel card (accounts and the trailing "Agregar cuenta") is ~85% of
+    // the screen width and centered, so a sliver of the previous/next card peeks on each side —
+    // that's what tells the user there are more cards to swipe to. The empty state (only the
+    // "Agregar cuenta" card) has nothing to peek at, so it spans the full width minus the same
+    // 20dp margins as the Todo/Cuentas/Tarjetas tabs above.
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp
+    val cardWidth = if (filtered.isEmpty()) {
+        (screenWidth - 40.dp).coerceAtLeast(240.dp)
+    } else {
+        (screenWidth * 0.85f).coerceAtLeast(240.dp)
+    }
+    // Side padding that lets the first and last cards also sit centered (same peek everywhere).
+    val carouselSidePadding = ((screenWidth - cardWidth) / 2).coerceAtLeast(20.dp)
     val cardWidthPx = with(density) { cardWidth.roundToPx() }
     val cardSpacingPx = with(density) { 14.dp.roundToPx() }
     val carouselScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -336,7 +344,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                     }
                 },
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = carouselSidePadding, end = carouselSidePadding, top = 14.dp, bottom = 4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .graphicsLayer { translationX = slideOffset.value.dp.toPx() },
