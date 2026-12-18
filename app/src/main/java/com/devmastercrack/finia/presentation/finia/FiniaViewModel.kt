@@ -398,10 +398,14 @@ class FiniaViewModel @Inject constructor(
         val isDebit = s.newAccountTipo == AccountType.DEBIT
         if ((isCredit || isDebit) && s.newAccountBanco.isBlank()) return
         if (isCredit && num(s.newAccountUsado) > num(s.newAccountCapacidad)) return
+        val noIconColor = s.newAccountColor == Color.Transparent
+        val cardColor = if (noIconColor) {
+            com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor(s.newAccountTipo)
+        } else s.newAccountColor
         val newAcc = Account(
             id = "", nombre = name, tipo = s.newAccountTipo, emoji = s.newAccountEmoji,
-            iconBg = com.devmastercrack.finia.core.theme.FiniaColors.PastelBlue,
-            cardBg = CardBackground.Solid(s.newAccountColor), cardFg = com.devmastercrack.finia.core.theme.FiniaColors.DebitCardFg,
+            iconBg = if (noIconColor) Color.Transparent else com.devmastercrack.finia.core.theme.FiniaColors.PastelBlue,
+            cardBg = CardBackground.Solid(cardColor), cardFg = com.devmastercrack.finia.core.theme.FiniaColors.DebitCardFg,
             digitos = if (isCredit || isDebit) s.newAccountDigitos.ifBlank { "0000" } else null,
             network = if (isCredit || isDebit) s.newAccountNetwork else null,
             banco = if (isCredit || isDebit) s.newAccountBanco else null,

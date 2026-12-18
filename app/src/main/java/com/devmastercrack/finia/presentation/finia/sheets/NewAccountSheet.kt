@@ -86,10 +86,11 @@ private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
 /**
- * Colors offered for the account's icon circle (two rows of 8, ordered by hue). Includes every
+ * Colors offered for the account's icon circle (two compact rows). Includes every
  * type's default color, so the palette keeps the same order on every tab.
  */
 private val SheetSwatches = listOf(
+    Color.Transparent,
     // Greens, blues, purples, pinks
     FiniaColors.Accent, Color(0xFF52B788), Color(0xFF2A9D8F), Color(0xFF0096C7),
     Color(0xFF2F6690), Color(0xFF4361EE), Color(0xFF7B4FBF), Color(0xFFD6567A),
@@ -503,13 +504,23 @@ private fun TypeTabs(selected: AccountType, modifier: Modifier = Modifier, onSel
  */
 @Composable
 private fun IconCircle(emoji: String, color: Color, open: Boolean, onClick: () -> Unit) {
-    val animatedColor by animateColorAsState(color, tween(350), label = "iconColor")
+    val animatedColor by animateColorAsState(
+        if (color == Color.Transparent) FiniaColors.SurfaceNeutral else color, tween(350), label = "iconColor",
+    )
     Box(
         Modifier
             .size(54.dp)
             .clip(CircleShape)
             .background(animatedColor)
-            .border(if (open) 3.dp else 0.dp, if (open) GreenSoft else Color.Transparent, CircleShape)
+            .border(
+                if (open) 3.dp else 1.dp,
+                when {
+                    open -> GreenSoft
+                    color == Color.Transparent -> FiniaColors.BorderSubtle
+                    else -> Color.Transparent
+                },
+                CircleShape,
+            )
             .clickable(onClickLabel = "Cambiar color e ícono", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

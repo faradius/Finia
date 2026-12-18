@@ -3,6 +3,7 @@ package com.devmastercrack.finia.presentation.finia.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -81,7 +82,12 @@ fun AccountCard(
                 Text(acc.tipo.label, style = FiniaText.SecondarySmall, color = acc.cardFg.copy(alpha = 0.65f))
             }
             Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.18f)),
+                Modifier.size(30.dp).clip(CircleShape).then(
+                    if (acc.iconBg == Color.Transparent) Modifier
+                        .background(FiniaColors.SurfaceNeutral)
+                        .border(1.dp, FiniaColors.BorderSubtle, CircleShape)
+                    else Modifier.background(Color.White.copy(alpha = 0.18f)),
+                ),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(acc.emoji, fontSize = 15.sp)

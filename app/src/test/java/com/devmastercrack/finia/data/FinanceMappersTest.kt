@@ -40,6 +40,15 @@ class FinanceMappersTest {
     }
 
     @Test
+    fun `una cuenta sin color de icono conserva la transparencia y el fondo de tarjeta`() {
+        val original = tarjeta.copy(iconBg = Color.Transparent)
+        val campos = original.toCampos()
+        assertEquals(0, campos["colorIcono"])
+        val recuperada = (campos + ("colorIcono" to 0L)).toAccount(original.id)
+        assertEquals(original, recuperada)
+    }
+
+    @Test
     fun `una cuenta leida con los tipos numericos de Firestore es la misma`() {
         // Firestore devuelve Long para todo entero, también para los colores y montos cerrados.
         val campos = tarjeta.toCampos().mapValues { (_, v) ->
