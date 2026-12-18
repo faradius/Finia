@@ -85,10 +85,17 @@ private val FieldBorder = FiniaColors.BorderSubtle
 private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
-/** Colors offered for the account's icon circle; the type's default color is prepended. */
+/**
+ * Colors offered for the account's icon circle (two rows of 8, ordered by hue). Includes every
+ * type's default color, so the palette keeps the same order on every tab.
+ */
 private val SheetSwatches = listOf(
-    Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
-    Color(0xFF7B4FBF), Color(0xFFD6567A), Color(0xFF1A1C19),
+    // Greens, blues, purples, pinks
+    FiniaColors.Accent, Color(0xFF52B788), Color(0xFF2A9D8F), Color(0xFF0096C7),
+    Color(0xFF2F6690), Color(0xFF4361EE), Color(0xFF7B4FBF), Color(0xFFD6567A),
+    // Reds, oranges, yellow, earth and neutrals
+    Color(0xFFE63946), Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFFE9B949),
+    Color(0xFF8D6E63), Color(0xFF6C757D), Color(0xFF4A6375), Color(0xFF1A1C19),
 )
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
@@ -516,7 +523,9 @@ private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel) {
         emoji = state.newAccountEmoji,
         color = state.newAccountColor,
         icons = NewAccountEmojiOptions,
-        colors = (listOf(newAccountIconColorFor(state.newAccountTipo)) + SheetSwatches).distinct(),
+        colors = newAccountIconColorFor(state.newAccountTipo).let { default ->
+            if (default in SheetSwatches) SheetSwatches else listOf(default) + SheetSwatches
+        },
         onPickEmoji = vm::setNewAccountEmoji,
         onPickColor = vm::setNewAccountColor,
         onDismiss = vm::toggleNewAccountEmojiPicker,

@@ -42,6 +42,7 @@ import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.components.SheetHandle
 
 private const val IconsPerRow = 8
+private const val ColorsPerRow = 8
 
 /**
  * "Ícono y color": compact, content-height sheet — small live preview beside the title,
@@ -122,21 +123,26 @@ fun IconColorPickerSheet(
                     thickness = 1.dp,
                     color = FiniaColors.BorderSubtle2,
                 )
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    colors.forEach { c ->
-                        val sel = c == color
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(c)
-                                .clickable(onClickLabel = "Elegir color") { onPickColor(c) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Color.White, modifier = Modifier.size(18.dp))
+                // Swatches wrap into rows of 8 that share the icon grid's columns.
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    colors.chunked(ColorsPerRow).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { c ->
+                                val sel = c == color
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Box(
+                                        Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(c)
+                                            .clickable(onClickLabel = "Elegir color") { onPickColor(c) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                            repeat(ColorsPerRow - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
