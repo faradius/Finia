@@ -9,6 +9,7 @@ import com.devmastercrack.finia.data.auth.AuthUser
 import com.devmastercrack.finia.data.capture.CaptureStore
 import com.devmastercrack.finia.data.finance.FinanceRepository
 import com.devmastercrack.finia.presentation.finia.model.AccCalField
+import com.devmastercrack.finia.presentation.finia.sheets.newAccountResolvedName
 import com.devmastercrack.finia.presentation.finia.model.Account
 import com.devmastercrack.finia.presentation.finia.model.AccountType
 import com.devmastercrack.finia.presentation.finia.model.AccountTypeFilter
@@ -353,7 +354,7 @@ class FiniaViewModel @Inject constructor(
             newAccountOpen = true, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountEmojiPickerOpen = false, newAccountCapacidad = "", newAccountUsado = "",
             newAccountCorte = "", newAccountPago = "", newAccountNetwork = CardNetwork.VISA,
-            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = Color(0xFFD6457A), newAccountBanco = "", newAccountDigitos = "",
         )
     }
     fun closeNewAccountSheet() = _state.update { it.copy(newAccountOpen = false) }
@@ -385,11 +386,13 @@ class FiniaViewModel @Inject constructor(
 
     fun addNewAccount() {
         val s = _state.value
-        val name = s.newAccountName.trim()
+        // Nickname is optional: falls back to the bank (or "Efectivo"), same as the sheet shows.
+        val name = s.newAccountResolvedName()
         // newAccountOpen: a second tap while the sheet closes must not create it twice.
         if (!s.newAccountOpen || name.isBlank() || s.accounts.any { it.nombre.equals(name, ignoreCase = true) }) return
         val isCredit = s.newAccountTipo == AccountType.CREDIT
         val isDebit = s.newAccountTipo == AccountType.DEBIT
+        if ((isCredit || isDebit) && s.newAccountBanco.isBlank()) return
         if (isCredit && num(s.newAccountUsado) > num(s.newAccountCapacidad)) return
         val newAcc = Account(
             id = "", nombre = name, tipo = s.newAccountTipo, emoji = s.newAccountEmoji,
@@ -411,7 +414,7 @@ class FiniaViewModel @Inject constructor(
         _state.value = s.copy(
             newAccountOpen = false, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountCapacidad = "", newAccountUsado = "", newAccountCorte = "", newAccountPago = "",
-            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = Color(0xFFD6457A), newAccountBanco = "", newAccountDigitos = "",
         )
     }
 
