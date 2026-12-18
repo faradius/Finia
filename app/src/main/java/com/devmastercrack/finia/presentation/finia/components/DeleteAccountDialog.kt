@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,28 +30,33 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.core.theme.FiniaText
+import com.devmastercrack.finia.presentation.finia.model.Account
+import com.devmastercrack.finia.presentation.finia.model.CardBackground
 import kotlinx.coroutines.launch
 
 /**
- * Confirmation for deleting an account/card from the Mis cuentas delete mode. The window dims the
- * screen behind it and the card pops in with a soft scale + fade; "Eliminar" is the only red thing
- * on screen (destructive action on the right, Material 3 order), "Cancelar" stays neutral.
+ * Confirmation for deleting an account/card from the Mis cuentas delete mode. Clean and short:
+ * a big trash icon on a soft red circle, a mini preview of the card being deleted, a one-line
+ * consequence and two wide buttons ("Eliminar" is the only red action). The platform dims the
+ * screen behind it; the dialog pops in with a soft scale + fade and shrinks out on close.
  */
 @Composable
 fun DeleteAccountDialog(
-    nombre: String,
-    isCredit: Boolean,
+    account: Account,
     movimientos: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -58,7 +64,7 @@ fun DeleteAccountDialog(
     val enter = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)) }
     // Plays the exit (shrink + fade) before actually leaving.
     fun close(then: () -> Unit) {
         scope.launch {
@@ -66,58 +72,66 @@ fun DeleteAccountDialog(
             then()
         }
     }
-    val cosa = if (isCredit) "tarjeta" else "cuenta"
-    val movs = when (movimientos) {
-        0 -> "No tiene movimientos registrados."
-        1 -> "También se borrará su único movimiento."
-        else -> "También se borrarán sus $movimientos movimientos."
+    val cosa = if (account.isCredit) "tarjeta" else "cuenta"
+    val linea = when (movimientos) {
+        0 -> "${account.nombre} se borrará para siempre."
+        1 -> "${account.nombre} y su movimiento se borrarán."
+        else -> "${account.nombre} y sus $movimientos movimientos se borrarán."
     }
     Dialog(onDismissRequest = { close(onDismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
-                .padding(horizontal = 32.dp)
+                .padding(horizontal = 28.dp)
                 .fillMaxWidth()
                 .graphicsLayer {
                     val p = enter.value
                     alpha = p.coerceIn(0f, 1f)
-                    scaleX = 0.86f + 0.14f * p
-                    scaleY = 0.86f + 0.14f * p
+                    val s = 0.88f + 0.12f * p
+                    scaleX = s
+                    scaleY = s
                 }
-                .clip(RoundedCornerShape(28.dp))
-                .background(FiniaColors.ScreenBg)
-                .padding(start = 24.dp, end = 24.dp, top = 26.dp, bottom = 20.dp),
+                .clip(RoundedCornerShape(32.dp))
+                .background(FiniaColors.White)
+                .padding(start = 22.dp, end = 22.dp, top = 28.dp, bottom = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
-                Modifier.size(56.dp).clip(CircleShape).background(FiniaColors.SurfaceNeutral2),
+                Modifier
+                    .size(72.dp)
+                    .graphicsLayer {
+                        // The icon lands a beat after the card for a bit of life.
+                        val p = enter.value.coerceIn(0f, 1f)
+                        scaleX = 0.6f + 0.4f * p
+                        scaleY = 0.6f + 0.4f * p
+                    }
+                    .clip(CircleShape)
+                    .background(FiniaColors.DangerSoft),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Outlined.Delete, contentDescription = null, tint = FiniaColors.Danger, modifier = Modifier.size(26.dp))
+                Icon(Icons.Outlined.Delete, contentDescription = null, tint = FiniaColors.Danger, modifier = Modifier.size(34.dp))
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(18.dp))
             Text(
                 "¿Eliminar esta $cosa?", style = FiniaText.SheetTitle, color = FiniaColors.TextPrimary,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
+            MiniCardPreview(account)
+            Spacer(Modifier.height(14.dp))
             Text(
-                nombre, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = FiniaColors.Accent,
-                textAlign = TextAlign.Center,
+                linea,
+                fontSize = 14.sp, lineHeight = 19.sp, color = FiniaColors.TextMuted, textAlign = TextAlign.Center,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Se quitará de Mis cuentas. $movs Esto no se puede deshacer.",
-                fontSize = 14.sp, lineHeight = 20.sp, color = FiniaColors.TextMuted, textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialogButton(
                     "Cancelar", Modifier.weight(1f),
-                    bg = FiniaColors.White, fg = FiniaColors.TextPrimary, bordered = true,
+                    bg = FiniaColors.SurfaceNeutral2, fg = FiniaColors.TextPrimary,
                 ) { close(onDismiss) }
                 DialogButton(
                     "Eliminar", Modifier.weight(1f),
-                    bg = FiniaColors.Danger, fg = FiniaColors.White, bordered = false,
+                    bg = FiniaColors.Danger, fg = FiniaColors.White,
                 ) {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     close(onConfirm)
@@ -127,21 +141,61 @@ fun DeleteAccountDialog(
     }
 }
 
+/** Small, flat version of the carousel card so it's obvious which one is going away. */
+@Composable
+private fun MiniCardPreview(account: Account) {
+    val shape = RoundedCornerShape(16.dp)
+    val bg = when (val b = account.cardBg) {
+        is CardBackground.Solid -> Modifier.background(b.color)
+        is CardBackground.Gradient -> Modifier.background(b.brush)
+    }
+    val lightCard = account.cardFg.luminance() < 0.5f
+    Row(
+        Modifier
+            .width(220.dp)
+            .height(64.dp)
+            .clip(shape)
+            .then(bg)
+            .then(if (lightCard) Modifier.border(1.dp, FiniaColors.BorderSubtle, shape) else Modifier)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (lightCard) Color.White else Color.White.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(account.emoji, fontSize = 16.sp)
+        }
+        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+            Text(
+                account.nombre, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = account.cardFg,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                account.tipo.label + (account.digitos?.takeIf { it.isNotBlank() }?.let { " · •••• $it" } ?: ""),
+                fontSize = 12.sp, color = account.cardFg.copy(alpha = 0.65f),
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun DialogButton(
     label: String,
     modifier: Modifier,
-    bg: androidx.compose.ui.graphics.Color,
-    fg: androidx.compose.ui.graphics.Color,
-    bordered: Boolean,
+    bg: Color,
+    fg: Color,
     onClick: () -> Unit,
 ) {
     Box(
         modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(bg)
-            .then(if (bordered) Modifier.border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(14.dp)) else Modifier)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

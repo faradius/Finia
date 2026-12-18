@@ -440,8 +440,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                     confirmDeleteId = null
                 } else {
                     DeleteAccountDialog(
-                        nombre = acc.nombre,
-                        isCredit = acc.isCredit,
+                        account = acc,
                         movimientos = state.recentTx.count { it.cuentaId == acc.id },
                         onConfirm = {
                             confirmDeleteId = null
