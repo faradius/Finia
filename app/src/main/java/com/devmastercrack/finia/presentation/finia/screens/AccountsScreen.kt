@@ -84,7 +84,12 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // needed, so there's nothing stale left to animate through.
     val listState = key(state.accountTypeFilter) { rememberLazyListState() }
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val cardWidthPx = with(density) { 296.dp.roundToPx() }
+    // Every carousel card (accounts and the trailing "Agregar cuenta") spans the full screen
+    // width minus the same 20dp side margins as the Todo/Cuentas/Tarjetas tabs above, so the
+    // centered card lines up exactly with them instead of a fixed 296dp hugging the left edge.
+    val cardWidth = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 40.dp)
+        .coerceAtLeast(240.dp)
+    val cardWidthPx = with(density) { cardWidth.roundToPx() }
     val cardSpacingPx = with(density) { 14.dp.roundToPx() }
     val carouselScope = androidx.compose.runtime.rememberCoroutineScope()
     // The exact spring the manual swipe settles into when it snaps to a card (passed to
@@ -321,6 +326,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                     AccountCard(
                         view = view,
                         isActive = i == visualActiveIdx,
+                        width = cardWidth,
                         // Tapping a card that isn't centered yet lights it up immediately
                         // (visualActiveIdx) and scrolls it into view — the same spring a manual
                         // swipe settles into (centerOnAccount) — instead of waiting for the
@@ -337,7 +343,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                     )
                 }
                 item {
-                    AddAccountCard(onClick = vm::openNewAccountSheet)
+                    AddAccountCard(onClick = vm::openNewAccountSheet, width = cardWidth)
                 }
             }
         }

@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.devmastercrack.finia.core.theme.FiniaColors
@@ -40,13 +41,13 @@ fun AccountCard(
     isActive: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    width: Dp = 296.dp,
 ) {
     val acc = view.account
-    // Fixed width — changing width (animated or not) based on which card is "active" makes
-    // every neighboring card's position shift as you scroll, which is what made the carousel's
-    // snap-to-center feel broken/glitchy. Active vs inactive is conveyed by opacity alone, which
-    // doesn't affect layout at all.
-    val width = 296.dp
+    // Same width for every card regardless of state — changing width (animated or not) based on
+    // which card is "active" makes every neighboring card's position shift as you scroll, which
+    // is what made the carousel's snap-to-center feel broken/glitchy. Active vs inactive is
+    // conveyed by opacity alone, which doesn't affect layout at all.
     val alphaVal by androidx.compose.animation.core.animateFloatAsState(
         targetValue = if (isActive) 1f else 0.55f,
         animationSpec = androidx.compose.animation.core.tween(110),
@@ -118,10 +119,10 @@ fun AccountCard(
 }
 
 @Composable
-fun AddAccountCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AddAccountCard(onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp = 296.dp) {
     Column(
         modifier = modifier
-            .width(296.dp)
+            .width(width)
             .height(190.dp)
             .clip(RoundedCornerShape(24.dp))
             .dashedBorder(Color(0xFFC9C6BC), 24.dp)
