@@ -367,9 +367,13 @@ class FiniaViewModel @Inject constructor(
     fun setNewAccountTipo(tipo: AccountType) = _state.update { s ->
         val currentIsDefault = s.newAccountEmoji == "🏦" ||
             s.newAccountEmoji in listOf("💵", "🐷", "💳", "🪙")
+        // The icon color follows the tab's accent unless the user picked another one.
+        val colorIsDefault = s.newAccountColor ==
+            com.devmastercrack.finia.presentation.finia.model.newAccountAccentFor(s.newAccountTipo)
         s.copy(
             newAccountTipo = tipo,
             newAccountEmoji = if (currentIsDefault) com.devmastercrack.finia.presentation.finia.model.defaultEmojiFor(tipo) else s.newAccountEmoji,
+            newAccountColor = if (colorIsDefault) com.devmastercrack.finia.presentation.finia.model.newAccountAccentFor(tipo) else s.newAccountColor,
         )
     }
     fun toggleNewAccountEmojiPicker() = _state.update { it.copy(newAccountEmojiPickerOpen = !it.newAccountEmojiPickerOpen) }

@@ -61,6 +61,20 @@ fun defaultEmojiFor(type: AccountType): String = when (type) {
     AccountType.CREDIT -> "🪙"
 }
 
+/** Accent of the "Nueva cuenta" sheet per tab: cash = Finia green, debit = amber, credit = indigo. */
+fun newAccountAccentFor(type: AccountType): Color = when (type) {
+    AccountType.DEBIT -> Color(0xFFD97706)
+    AccountType.CREDIT -> Color(0xFF4F46E5)
+    else -> FiniaColors.Accent
+}
+
+/** Soft tint of [newAccountAccentFor] (selected chips, focus rings). */
+fun newAccountAccentSoftFor(type: AccountType): Color = when (type) {
+    AccountType.DEBIT -> Color(0xFFFDF0D9)
+    AccountType.CREDIT -> Color(0xFFE7E6FC)
+    else -> FiniaColors.AccentSoft
+}
+
 val NewAccountEmojiOptions = listOf("🏦", "💵", "🐷", "💳", "🪙", "🎯", "✈️", "🛍️")
 val AccountEmojiOptions = listOf("💵", "🐷", "💳", "🏦", "🪙", "💰", "🎯", "📱")
 val NewCategoryEmojiOptions = listOf("🏷️", "🍔", "🚗", "🏠", "💼", "🎉", "❤️", "🎓", "✈️", "🎮", "🛒", "☕")
