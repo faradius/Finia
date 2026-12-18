@@ -65,7 +65,6 @@ import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.FiniaUiState
 import com.devmastercrack.finia.presentation.finia.FiniaViewModel
 import com.devmastercrack.finia.presentation.finia.components.CircleIconButton
-import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
 import com.devmastercrack.finia.presentation.finia.components.FabHintEmptyState
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.MovementsEmptyState
@@ -180,15 +179,14 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
         }
 
         // Nothing to summarize yet: balance, cards, alerts and lists would all be zeros, so the
-        // body collapses to a single centered call to action (same as the empty "Mis cuentas").
+        // body collapses to the same friendly empty state as "Mis cuentas", pointing at the
+        // floating + (no extra button).
         if (!hasAccounts) {
-            FiniaEmptyCard(
+            FabHintEmptyState(
                 icon = Icons.Outlined.AccountBalanceWallet,
-                title = "Sin cuentas",
-                body = "Agrega una para empezar.",
-                buttonLabel = "Agregar cuenta",
-                onClick = vm::openNewAccountSheet,
-                modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
+                title = "Tus cuentas, en un solo lugar",
+                hint = "Toca + para agregar tu primera cuenta",
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             return@Column
         }
