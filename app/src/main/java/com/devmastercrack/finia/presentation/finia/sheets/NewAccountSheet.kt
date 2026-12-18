@@ -44,7 +44,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor
 import com.devmastercrack.finia.presentation.finia.model.accountCardBgFor
 import com.devmastercrack.finia.presentation.finia.model.accountCardFgFor
 import androidx.compose.ui.graphics.luminance
@@ -89,18 +88,38 @@ private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
 /**
- * Colors offered for the account's card (two compact rows; "Sin color" = neutral card). Includes every
- * type's default color, so the palette keeps the same order on every tab.
+ * Card colors guided by real cards in Mexico (brand tones, plus the classic gold, platinum and black
+ * cards). Colors that match a bank in [MexicanBanks] use that bank's exact color, so picking the
+ * bank and its suggested color stays consistent. "Sin color" (neutral card) always goes first.
  */
-private val SheetSwatches = listOf(
-    Color.Transparent,
-    // Greens, blues, purples, pinks
-    FiniaColors.Accent, Color(0xFF52B788), Color(0xFF2A9D8F), Color(0xFF0096C7),
-    Color(0xFF2F6690), Color(0xFF4361EE), Color(0xFF7B4FBF), Color(0xFFD6567A),
-    // Reds, oranges, yellow, earth and neutrals
-    Color(0xFFE63946), Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFFE9B949),
-    Color(0xFF8D6E63), Color(0xFF6C757D), Color(0xFF4A6375), Color(0xFF1A1C19),
+private val MxCardSwatches = listOf(
+    Color(0xFF004481) to "Azul marino, tipo BBVA",
+    Color(0xFF006FCF) to "Azul, tipo American Express",
+    Color(0xFF00B1EA) to "Celeste, tipo Mercado Pago",
+    Color(0xFF00B5AD) to "Turquesa, tipo Stori",
+    FiniaColors.Accent to "Verde Finia",
+    Color(0xFF00A650) to "Verde, tipo Banco Azteca",
+    Color(0xFF820AD1) to "Morado, tipo Nu",
+    Color(0xFFEC0000) to "Rojo, tipo Santander",
+    Color(0xFFB0002A) to "Rojo carmín, tipo Banorte",
+    Color(0xFFFF441F) to "Naranja, tipo Rappi",
+    Color(0xFFFFD100) to "Amarillo, tipo BanCoppel",
+    Color(0xFFC9A646) to "Oro",
+    Color(0xFFC4C8CE) to "Platino",
+    Color(0xFF6B6B6B) to "Gris plata, tipo HSBC o Plata",
+    Color(0xFF111111) to "Negro, tipo Hey Banco o Klar",
 )
+
+/**
+ * Swatches for the "Ícono y color" sheet: "Sin color" first, then the picked bank's color as the
+ * first suggestion (moved up if it's already in the palette), then the rest of the palette.
+ */
+internal fun cardSwatchesFor(bankName: String?): List<Pair<Color, String>> {
+    val bank = bankName?.takeIf { it.isNotBlank() }?.let(::mexicanBank)
+    val suggested = bank?.let { b -> b.color to "Color de ${b.name}" }
+    val rest = MxCardSwatches.filter { it.first != suggested?.first }
+    return listOf(Color.Transparent to "Sin color") + listOfNotNull(suggested) + rest
+}
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
 
@@ -537,8 +556,10 @@ private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel) {
         emoji = state.newAccountEmoji,
         color = state.newAccountColor,
         icons = NewAccountEmojiOptions,
-        colors = newAccountIconColorFor(state.newAccountTipo).let { default ->
-            if (default in SheetSwatches) SheetSwatches else listOf(default) + SheetSwatches
+        colors = cardSwatchesFor(if (state.newAccountTipo == AccountType.CASH) null else state.newAccountBanco).let { swatches ->
+            // Keep an already picked color visible even if it's not in the palette (e.g. another bank's).
+            val picked = state.newAccountColor
+            if (swatches.any { it.first == picked }) swatches else swatches.take(1) + (picked to "Color elegido") + swatches.drop(1)
         },
         onPickEmoji = vm::setNewAccountEmoji,
         onPickColor = vm::setNewAccountColor,

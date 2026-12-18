@@ -96,7 +96,7 @@ fun IconColorPickerSheet(
     emoji: String,
     color: Color,
     icons: List<String>,
-    colors: List<Color>,
+    colors: List<Pair<Color, String>>,
     onPickEmoji: (String) -> Unit,
     onPickColor: (Color) -> Unit,
     onDismiss: () -> Unit,
@@ -161,11 +161,11 @@ fun IconColorPickerSheet(
                     thickness = 1.dp,
                     color = FiniaColors.BorderSubtle2,
                 )
-                // Keep the transparent option and all 16 colors in two rows.
+                // "Sin color", the bank suggestion and the Mexican card palette in two compact rows.
                 Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     colors.chunked(ColorsPerRow).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            row.forEach { c ->
+                            row.forEach { (c, name) ->
                                 val sel = c == color
                                 val noColor = c == Color.Transparent
                                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -186,13 +186,13 @@ fun IconColorPickerSheet(
                                                             strokeWidth = 1.5.dp.toPx(),
                                                         )
                                                     }
-                                                    .semantics { contentDescription = "Sin color" }
                                                 else Modifier,
                                             )
+                                            .semantics { contentDescription = name }
                                             .clickable(onClickLabel = if (noColor) "Tarjeta sin color" else "Elegir color de la tarjeta") { onPickColor(c) },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = if (noColor) FiniaColors.TextPrimary else Color.White, modifier = Modifier.size(16.dp))
+                                        if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = if (noColor || c.luminance() > 0.5f) FiniaColors.TextPrimary else Color.White, modifier = Modifier.size(16.dp))
                                     }
                                 }
                             }
