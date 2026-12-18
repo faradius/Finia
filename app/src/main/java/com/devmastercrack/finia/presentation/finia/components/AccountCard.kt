@@ -5,6 +5,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import com.devmastercrack.finia.presentation.finia.model.CardBackground
 import com.devmastercrack.finia.presentation.finia.model.CardNetwork
 import com.devmastercrack.finia.presentation.finia.util.fmt
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun AccountCard(
     view: AccountView,
@@ -44,6 +46,7 @@ fun AccountCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 296.dp,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val acc = view.account
     // Same width for every card regardless of state — changing width (animated or not) based on
@@ -74,9 +77,11 @@ fun AccountCard(
             // center (the tap-to-navigate case, isActive == false at tap time) reads as a messy
             // double effect once it arrives. Only the already-centered card — where a tap just
             // opens its detail sheet in place, nothing moves — keeps the ripple.
-            .clickable(
+            // Long press enters the carousel's delete mode (see AccountsScreen).
+            .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = if (isActive) LocalIndication.current else null,
+                onLongClick = onLongClick,
                 onClick = onClick,
             )
             .padding(20.dp),

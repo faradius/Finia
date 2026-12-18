@@ -292,6 +292,21 @@ class FiniaViewModel @Inject constructor(
         _state.update { it.copy(accountEditMode = false, accountEmojiPickerOpen = false, tipoPickerOpen = false) }
     }
 
+    /** Borra la cuenta (desde el modo eliminar del carrusel de Mis cuentas) junto con sus movimientos. */
+    fun deleteAccount(id: String) {
+        val s = _state.value
+        val acc = s.accounts.find { it.id == id } ?: return
+        val txIds = s.recentTx.filter { it.cuentaId == acc.id }.map { it.id }
+        save { uid -> deleteAccount(uid, acc.id, txIds) }
+        _state.update {
+            it.copy(
+                activeAccountIdx = (it.activeAccountIdx - 1).coerceAtLeast(0),
+                homeCategoryFilter = "Todo",
+                snackbar = "${if (acc.isCredit) "Tarjeta" else "Cuenta"} «${acc.nombre}» eliminada",
+            )
+        }
+    }
+
     fun onReajusteChange(value: String) = _state.update { it.copy(accountReajusteValue = value) }
     fun onDenomSliderChange(value: Double) = _state.update { it.copy(accountConfigDenomValue = value) }
     fun onAccountConfigNameChange(value: String) = _state.update { it.copy(accountConfigName = value) }
