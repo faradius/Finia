@@ -72,7 +72,7 @@ fun DeleteAccountDialog(
         1 -> "También se borrará su único movimiento."
         else -> "También se borrarán sus $movimientos movimientos."
     }
-    Dialog(onDismissRequest = { close(onDismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScrimDialog(onDismissRequest = { close(onDismiss) }, progress = { enter.value }) {
         Column(
             Modifier
                 .padding(horizontal = 32.dp)
