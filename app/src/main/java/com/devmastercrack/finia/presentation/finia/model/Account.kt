@@ -11,7 +11,7 @@ enum class AccountType(val label: String) {
     CREDIT("Tarjeta de crédito"),
 }
 
-enum class CardNetwork { VISA, MASTERCARD, OTHER }
+enum class CardNetwork { VISA, MASTERCARD, AMEX, CARNET, OTHER }
 
 sealed class CardBackground {
     data class Solid(val color: Color) : CardBackground()
