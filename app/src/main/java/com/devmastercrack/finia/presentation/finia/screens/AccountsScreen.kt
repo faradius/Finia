@@ -2,6 +2,7 @@ package com.devmastercrack.finia.presentation.finia.screens
 
 import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,6 +60,7 @@ import com.devmastercrack.finia.presentation.finia.FiniaUiState
 import com.devmastercrack.finia.presentation.finia.FiniaViewModel
 import com.devmastercrack.finia.presentation.finia.components.AccountCard
 import com.devmastercrack.finia.presentation.finia.components.AddAccountCard
+import com.devmastercrack.finia.presentation.finia.components.DeleteAccountDialog
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.SegmentedControl
 import com.devmastercrack.finia.presentation.finia.components.TransactionRow
@@ -161,6 +163,16 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // for taps, and the only thing driving it at all for swipes).
     var visualActiveIdx by remember { androidx.compose.runtime.mutableIntStateOf(state.activeAccountIdx) }
     LaunchedEffect(state.activeAccountIdx) { visualActiveIdx = state.activeAccountIdx }
+    // Delete mode: long-pressing a card makes it wiggle and shows a red "−" badge on its top-left
+    // corner (like the home-screen icon edit mode); the badge opens the confirmation dialog.
+    // Tapping the card, swiping to another one, changing the filter or Back leaves the mode.
+    var deleteModeId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    var confirmDeleteId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(visualActiveIdx, filtered, state.accountTypeFilter) {
+        if (deleteModeId != null && filtered.getOrNull(visualActiveIdx)?.id != deleteModeId) deleteModeId = null
+    }
+    androidx.activity.compose.BackHandler(enabled = deleteModeId != null) { deleteModeId = null }
     // This effect is keyed on `listState` alone (a stable instance) so it launches once and
     // keeps collecting the whole time the screen is alive — it must NOT read `state`/`filtered`
     // directly, because a running coroutine's closure keeps whatever value those had at launch
@@ -351,17 +363,37 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
             ) {
                 itemsIndexed(filtered, key = { _, a -> a.id }) { i, acc ->
                     val view = remember(acc, state.creditPrimaryView) { deriveAccountView(acc, state.creditPrimaryView) }
+                    val inDeleteMode = deleteModeId == acc.id
+                    val wiggle = if (inDeleteMode) {
+                        val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wiggle")
+                        t.animateFloat(
+                            initialValue = -1.1f, targetValue = 1.1f, label = "wiggleAngle",
+                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.LinearEasing),
+                                androidx.compose.animation.core.RepeatMode.Reverse,
+                            ),
+                        ).value
+                    } else 0f
+                    Box(Modifier.graphicsLayer { rotationZ = wiggle }) {
                     AccountCard(
                         view = view,
                         isActive = i == visualActiveIdx,
                         width = cardWidth,
+                        onLongClick = {
+                            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                            visualActiveIdx = i
+                            carouselScope.launch { centerOnAccount(i) }
+                            deleteModeId = acc.id
+                        },
                         // Tapping a card that isn't centered yet lights it up immediately
                         // (visualActiveIdx) and scrolls it into view — the same spring a manual
                         // swipe settles into (centerOnAccount) — instead of waiting for the
                         // scroll-settle effect to flip it active only once it already looks
                         // arrived. Only tapping the already-active card opens its detail sheet.
                         onClick = {
-                            if (i == visualActiveIdx) {
+                            if (deleteModeId != null) {
+                                deleteModeId = null
+                            } else if (i == visualActiveIdx) {
                                 vm.openAccountDetail(acc.id)
                             } else {
                                 visualActiveIdx = i
@@ -369,9 +401,58 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                             }
                         },
                     )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = inDeleteMode,
+                        enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.5f)) + androidx.compose.animation.fadeIn(),
+                        exit = androidx.compose.animation.scaleOut() + androidx.compose.animation.fadeOut(),
+                        modifier = Modifier.align(Alignment.TopStart).offset(x = (-12).dp, y = (-12).dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = if (acc.isCredit) "Eliminar tarjeta" else "Eliminar cuenta") {
+                                    confirmDeleteId = acc.id
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(26.dp)
+                                    .background(Color.White, CircleShape)
+                                    .padding(2.dp)
+                                    .background(FiniaColors.Danger, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.size(width = 11.dp, height = 2.5.dp).background(Color.White, RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    }
+                    }
                 }
                 item {
                     AddAccountCard(onClick = vm::openNewAccountSheet, width = cardWidth)
+                }
+            }
+            confirmDeleteId?.let { id ->
+                val acc = state.accounts.find { it.id == id }
+                if (acc == null) {
+                    confirmDeleteId = null
+                } else {
+                    DeleteAccountDialog(
+                        nombre = acc.nombre,
+                        isCredit = acc.isCredit,
+                        movimientos = state.recentTx.count { it.cuentaId == acc.id },
+                        onConfirm = {
+                            confirmDeleteId = null
+                            deleteModeId = null
+                            vm.deleteAccount(acc.id)
+                        },
+                        onDismiss = {
+                            confirmDeleteId = null
+                            deleteModeId = null
+                        },
+                    )
                 }
             }
         }
