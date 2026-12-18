@@ -1,6 +1,6 @@
 package com.devmastercrack.finia.presentation.finia.screens
 
-import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
+import com.devmastercrack.finia.presentation.finia.components.FabHintEmptyState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateTo
@@ -303,16 +303,15 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
             }
         }
         // No accounts at all: month, Gastado/Ingresos, chips and movements would only show
-        // zeros for nothing, so the whole screen collapses to a single centered call to action.
-        // Once the first account exists, everything below comes back as usual.
+        // zeros for nothing, so the whole screen collapses to the same friendly empty state as
+        // Inicio, pointing at the floating + (no extra button). Once the first account exists,
+        // everything below comes back as usual.
         if (state.accounts.isEmpty()) {
-            FiniaEmptyCard(
-                icon = androidx.compose.material.icons.Icons.Outlined.AccountBalanceWallet,
-                title = "Sin cuentas",
-                body = "Agrega una para empezar.",
-                buttonLabel = "Agregar cuenta",
-                onClick = vm::openNewAccountSheet,
-                modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
+            FabHintEmptyState(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                title = "Tus cuentas, en un solo lugar",
+                hint = "Toca + para agregar tu primera cuenta",
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             return@Column
         }
