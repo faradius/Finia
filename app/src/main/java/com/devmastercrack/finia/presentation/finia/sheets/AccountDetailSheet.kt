@@ -384,7 +384,7 @@ private fun AccountTile(acc: Account, size: Int, open: Boolean = false, onClick:
     val shape = RoundedCornerShape(16.dp)
     val lightCard = acc.cardFg.luminance() < 0.5f
     val bg = when (val b = acc.cardBg) {
-        is CardBackground.Solid -> Modifier.background(if (b.color == Color.Transparent) FiniaColors.NeutralCardBg else b.color, shape)
+        is CardBackground.Solid -> Modifier.background(if (b.color == Color.Transparent) FiniaColors.NoColorCardBg else b.color, shape)
         is CardBackground.Gradient -> Modifier.background(b.brush, shape)
     }
     Box(
