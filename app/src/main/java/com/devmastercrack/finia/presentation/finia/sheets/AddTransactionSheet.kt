@@ -205,7 +205,7 @@ private fun AddTransactionContent(state: FiniaUiState, vm: FiniaViewModel) {
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(FiniaColors.SurfaceNeutral)
-                        .clickable(onClick = vm::openAdvanced)
+                        // Deshabilitada por ahora: sin acción ni ripple al tocarla.
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
