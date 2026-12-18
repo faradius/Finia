@@ -40,9 +40,10 @@ fun deriveAccountView(acc: Account, primaryView: CreditPrimaryView): AccountView
         )
     }
     val capacidad = acc.capacidad ?: 0.0
-    val deudaTarjeta = acc.deudaTarjeta ?: 0.0
+    // Pagos o reembolsos mayores a lo usado no dejan "usado" en negativo.
+    val deudaTarjeta = maxOf(0.0, acc.deudaTarjeta ?: 0.0)
     val limite = acc.limite ?: 0.0
-    val gastadoCorte = acc.gastadoCorte ?: 0.0
+    val gastadoCorte = maxOf(0.0, acc.gastadoCorte ?: 0.0)
     val primIsCapacidad = primaryView == CreditPrimaryView.CAPACIDAD
     val primDenom = if (primIsCapacidad) capacidad else limite
     val primUsed = if (primIsCapacidad) deudaTarjeta else gastadoCorte

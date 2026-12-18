@@ -171,8 +171,10 @@ class FiniaViewModel @Inject constructor(
     fun requestDeleteTx(id: String) = _state.update { it.copy(deleteTxPending = id) }
     fun cancelDeleteTx() = _state.update { it.copy(deleteTxPending = null) }
     fun confirmDeleteTx() {
-        val id = _state.value.deleteTxPending ?: return
-        save { uid -> deleteTransaction(uid, id) }
+        val s = _state.value
+        val id = s.deleteTxPending ?: return
+        val tx = s.recentTx.find { it.id == id }
+        if (tx != null) save { uid -> deleteTransaction(uid, tx, s.accounts) }
         _state.update { it.copy(deleteTxPending = null) }
     }
 
@@ -480,7 +482,8 @@ class FiniaViewModel @Inject constructor(
     fun saveDetection(id: String) {
         val item = reviewItem(id) ?: return
         val txs = item.toTransactions(_state.value.accounts) ?: return editDetection(id)
-        save { uid -> addTransactions(uid, txs) }
+        val cuentas = _state.value.accounts
+        save { uid -> addTransactions(uid, txs, cuentas) }
         capture.remove(item.ids)
         _state.update { it.copy(snackbar = if (item.isTransfer) "Traspaso guardado ✓" else "Guardado ✓") }
     }
@@ -655,7 +658,7 @@ class FiniaViewModel @Inject constructor(
                 id = "", concepto = s.form.nota.ifBlank { "Transferencia de ${s.form.cuenta}" },
                 categoria = "Transferencia", cuentaId = destinoId, monto = montoAbs, emoji = "🔁", fecha = fecha,
             )
-            save { uid -> addTransactions(uid, listOf(salida, entrada)) }
+            save { uid -> addTransactions(uid, listOf(salida, entrada), s.accounts) }
             finishReviewing()
             _state.update { it.copy(addOpen = false, advancedOpen = false, snackbar = "Transferencia realizada") }
             return
@@ -671,7 +674,8 @@ class FiniaViewModel @Inject constructor(
                 id = editingId, concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
                 cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = fecha,
             )
-            save { uid -> updateTransaction(uid, updated) }
+            val anterior = s.recentTx.find { it.id == editingId }
+            save { uid -> updateTransaction(uid, anterior, updated, s.accounts) }
             _state.update { it.copy(addOpen = false, advancedOpen = false, editingTxId = null, snackbar = "Movimiento actualizado") }
             return
         }
@@ -681,7 +685,7 @@ class FiniaViewModel @Inject constructor(
             id = "", concepto = s.form.nota.ifBlank { s.form.categoria }, categoria = s.form.categoria,
             cuentaId = cuentaId, monto = signed, emoji = emoji, fecha = fecha,
         )
-        save { uid -> addTransactions(uid, listOf(newTx)) }
+        save { uid -> addTransactions(uid, listOf(newTx), s.accounts) }
         finishReviewing()
         _state.update {
             it.copy(
