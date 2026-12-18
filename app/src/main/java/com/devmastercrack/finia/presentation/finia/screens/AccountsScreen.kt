@@ -261,8 +261,8 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
         if (state.accounts.isEmpty()) {
             FiniaEmptyCard(
                 icon = androidx.compose.material.icons.Icons.Outlined.AccountBalanceWallet,
-                title = "Agrega tu primera cuenta",
-                body = "Registra tu efectivo, débito o tarjeta de crédito para empezar a llevar tus movimientos.",
+                title = "Sin cuentas",
+                body = "Agrega una para empezar.",
                 buttonLabel = "Agregar cuenta",
                 onClick = vm::openNewAccountSheet,
                 modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),

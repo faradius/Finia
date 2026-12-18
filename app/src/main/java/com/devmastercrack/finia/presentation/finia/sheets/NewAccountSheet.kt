@@ -162,14 +162,14 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                         onClick = vm::toggleNewAccountEmojiPicker,
                     )
                     Column(Modifier.weight(1f)) {
-                        FieldLabel("Nombre de la cuenta (opcional)")
+                        FieldLabel("Nombre")
                         TextBox(
                             value = state.newAccountName,
                             onChange = vm::onNewAccountNameChange,
                             placeholder = when (tipo) {
-                                AccountType.CREDIT -> "Ej: Oro, Platino"
-                                AccountType.DEBIT -> "Ej: Nómina, Ahorro"
-                                else -> "Ej: Cartera, Alcancía"
+                                AccountType.CREDIT -> "Ej. Oro"
+                                AccountType.DEBIT -> "Ej. Nómina"
+                                else -> "Ej. Cartera"
                             },
                             capitalization = KeyboardCapitalization.Sentences,
                             isError = nombreRepetido,
@@ -177,7 +177,7 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                     }
                 }
                 if (nombreRepetido) {
-                    HelpText("Ya tienes una cuenta con ese nombre. Ponle otro.", FiniaColors.Danger)
+                    HelpText("Ese nombre ya existe.", FiniaColors.Danger)
                 }
                 if (state.newAccountEmojiPickerOpen) {
                     ColorIconPicker(state, vm, Modifier.padding(top = 10.dp))
@@ -189,35 +189,32 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                 }
 
                 if (hasBank) {
-                    FieldLabel("Red de la tarjeta")
+                    FieldLabel("Red")
                     NetworkPicker(state.newAccountNetwork, vm::setNewAccountNetwork)
                 }
 
                 if (isCredit) {
-                    FieldLabel("Cupo / Límite")
+                    FieldLabel("Límite")
                     AmountBox(state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
-                    HelpText("Lo máximo que te presta el banco.")
 
-                    FieldLabel("Deuda actual (opcional)")
+                    FieldLabel("Deuda")
                     AmountBox(state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
                     if (usadoOver) {
-                        HelpText("No puede ser mayor que el cupo.", FiniaColors.Danger)
+                        HelpText("Supera el límite.", FiniaColors.Danger)
                     }
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("Día de corte")
-                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Ej: 28", keyboardType = KeyboardType.Number)
-                            HelpText("Cierra tu estado de cuenta.")
+                            FieldLabel("Corte")
+                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Día", keyboardType = KeyboardType.Number)
                         }
                         Column(Modifier.weight(1f)) {
-                            FieldLabel("Día de pago")
-                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Ej: 15", keyboardType = KeyboardType.Number)
-                            HelpText("Pagas sin intereses.")
+                            FieldLabel("Pago")
+                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Día", keyboardType = KeyboardType.Number)
                         }
                     }
                 } else {
-                    FieldLabel(if (hasBank) "¿Cuánto tienes hoy? (opcional)" else "Saldo inicial (opcional)")
+                    FieldLabel("Saldo")
                     AmountBox(state.newAccountSaldo, { vm.onNewAccountSaldoChange(cleanAmountInput(it)) })
                 }
                 Spacer(Modifier.height(8.dp))
@@ -364,7 +361,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
         TextBox(
             value = banco,
             onChange = onChange,
-            placeholder = "Escribe el nombre del banco",
+            placeholder = "Nombre del banco",
             trailing = {
                 Text(
                     "Lista",
@@ -384,7 +381,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
     Box {
         FieldShell(focused = expanded, onClick = { expanded = true }) {
             Text(
-                banco.ifBlank { "Selecciona tu banco" },
+                banco.ifBlank { "Elige banco" },
                 style = FieldText,
                 color = if (banco.isBlank()) HintColor else FiniaColors.TextPrimary,
                 modifier = Modifier.weight(1f),

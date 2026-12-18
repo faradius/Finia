@@ -180,8 +180,8 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
         if (!hasAccounts) {
             FiniaEmptyCard(
                 icon = Icons.Outlined.AccountBalanceWallet,
-                title = "Empieza agregando tu primera cuenta",
-                body = "Registra tu efectivo, débito o tarjeta de crédito y aquí verás tu saldo, ingresos y gastos del mes.",
+                title = "Sin cuentas",
+                body = "Agrega una para empezar.",
                 buttonLabel = "Agregar cuenta",
                 onClick = vm::openNewAccountSheet,
                 modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
@@ -347,9 +347,9 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                 item {
                     FiniaEmptyCard(
                         icon = Icons.Outlined.ReceiptLong,
-                        title = "Aún no tienes movimientos",
-                        body = "Registra tu primer gasto o ingreso para ver tu resumen del mes.",
-                        buttonLabel = "Agregar movimiento",
+                        title = "Sin movimientos",
+                        body = "Registra el primero.",
+                        buttonLabel = "Agregar",
                         onClick = vm::openAdd,
                         compact = true,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
