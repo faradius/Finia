@@ -52,7 +52,7 @@ import com.devmastercrack.finia.presentation.finia.components.MovementsEmptyStat
 import com.devmastercrack.finia.presentation.finia.components.RecentMovementRow
 import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
-import com.devmastercrack.finia.presentation.finia.netWorth
+import com.devmastercrack.finia.presentation.finia.accountsBalance
 import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.util.MESES_FULL
@@ -61,9 +61,7 @@ import com.devmastercrack.finia.presentation.finia.util.monthAt
 
 @Composable
 fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
-    val netWorth = remember(state.accounts, state.debts, state.settledDebtIds) {
-        netWorth(state.accounts, state.debts, state.settledDebtIds)
-    }
+    val netWorth = remember(state.accounts) { accountsBalance(state.accounts) }
     val month = monthAt(state.homeScreenMonthOffset)
     val monthLabel = MESES_FULL[month.monthValue - 1]
     val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }

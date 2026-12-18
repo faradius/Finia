@@ -54,7 +54,7 @@ import com.devmastercrack.finia.presentation.finia.model.ChatMessage
 import com.devmastercrack.finia.presentation.finia.model.ChatMessageType
 import com.devmastercrack.finia.presentation.finia.model.ChatSender
 import com.devmastercrack.finia.presentation.finia.model.RecurringPayment
-import com.devmastercrack.finia.presentation.finia.netWorth
+import com.devmastercrack.finia.presentation.finia.accountsBalance
 import com.devmastercrack.finia.presentation.finia.totalGastos
 import com.devmastercrack.finia.presentation.finia.totalIngresos
 import com.devmastercrack.finia.presentation.finia.inMonth
@@ -82,8 +82,8 @@ private val AnalysisCategories = listOf(
 
 @Composable
 fun AiScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
-    val netWorthValue = remember(state.accounts, state.debts, state.settledDebtIds) {
-        netWorth(state.accounts, state.debts, state.settledDebtIds)
+    val netWorthValue = remember(state.accounts) {
+        accountsBalance(state.accounts)
     }
     val month = monthAt(0)
     val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }
