@@ -131,7 +131,7 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
                 } else {
                     ViewContent(state, vm, acc, view, gastosCount, ingresosCount, transferCount)
                 }
-                if (acc.isCredit) CreditSection(state, vm, acc, view)
+                if (acc.isCredit && state.accountEditMode) CreditEditSection(state, vm, acc, view)
                 Spacer(Modifier.height(4.dp))
             }
 
@@ -215,11 +215,21 @@ private fun ViewContent(
                 Text(acc.tipo.label, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp), color = SoftInk, modifier = Modifier.padding(start = 5.dp))
             }
         }
-        RoundIconButton(Icons.Filled.KeyboardArrowLeft, "Cuenta anterior", onClick = vm::switchAccountPrev)
-        Spacer(Modifier.size(6.dp))
-        RoundIconButton(Icons.Filled.KeyboardArrowRight, "Siguiente cuenta", onClick = vm::switchAccountNext)
-        Spacer(Modifier.size(6.dp))
+        // ‹ › share one quiet capsule so the header reads as name + one control group + pencil.
+        Row(
+            Modifier.height(36.dp).clip(CircleShape).background(FiniaColors.SurfaceNeutral),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NavArrow(Icons.Filled.KeyboardArrowLeft, "Cuenta anterior", vm::switchAccountPrev)
+            NavArrow(Icons.Filled.KeyboardArrowRight, "Siguiente cuenta", vm::switchAccountNext)
+        }
+        Spacer(Modifier.size(8.dp))
         RoundIconButton(Icons.Outlined.Edit, "Editar cuenta", tint = Green, bg = GreenSoft, iconSize = 18, onClick = vm::toggleAccountEditMode)
+    }
+
+    if (acc.isCredit) {
+        CreditView(state, vm, acc, view, gastos, abonos, transf)
+        return
     }
 
     // Balance block: soft green panel, label and the amount in dark green.
@@ -315,51 +325,183 @@ private fun EditContent(state: FiniaUiState, vm: FiniaViewModel, acc: Account, s
     )
 }
 
-/** Credit-card extras (usage bar / limit slider, Mi tarjeta / Mi límite, Gastado / Corte / Próx. pago). */
+/**
+ * Credit card, view mode: one green panel (Tarjeta / Mi límite tabs, what's available big, the usage
+ * bar with used vs. total under it), one compact Corte · Próximo pago row with days left, and the
+ * movement counts as quiet inline pills.
+ */
 @Composable
-private fun CreditSection(state: FiniaUiState, vm: FiniaViewModel, acc: Account, view: com.devmastercrack.finia.presentation.finia.AccountView) {
-    val edit = state.accountEditMode
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(view.pctLabel, style = FiniaText.LabelSmall, color = SoftInk)
-            Text("${view.denomLabel} ${fmt(if (edit) state.accountConfigDenomValue else view.denomAmount)}", style = FiniaText.LabelSmall, color = SoftInk)
+private fun CreditView(
+    state: FiniaUiState,
+    vm: FiniaViewModel,
+    acc: Account,
+    view: com.devmastercrack.finia.presentation.finia.AccountView,
+    gastos: Int,
+    abonos: Int,
+    transf: Int,
+) {
+    val isCapacidad = state.creditPrimaryView == CreditPrimaryView.CAPACIDAD
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(GreenSoft)
+            .padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 16.dp),
+    ) {
+        Row(
+            Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.6f)).padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PanelTab("Tarjeta", isCapacidad) { vm.setCreditPrimaryView(CreditPrimaryView.CAPACIDAD) }
+            PanelTab("Mi límite", !isCapacidad) { vm.setCreditPrimaryView(CreditPrimaryView.LIMITE) }
         }
-        Spacer(Modifier.height(6.dp))
-        if (!edit) {
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(FiniaColors.SegmentedTrack)) {
-                Box(Modifier.fillMaxWidth(view.pct / 100f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(view.pctColor))
-            }
-        } else {
-            Slider(
-                value = state.accountConfigDenomValue.toFloat(),
-                onValueChange = { vm.onDenomSliderChange(it.toDouble()) },
-                valueRange = 500f..100000f,
-                colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green),
+        Text(
+            if (isCapacidad) "Disponible" else "Te queda de tu límite",
+            style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = Green,
+            modifier = Modifier.padding(top = 14.dp),
+        )
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text("$", style = FiniaText.AmountMedium, color = Green, modifier = Modifier.padding(bottom = 4.dp, end = 2.dp))
+            Text(fmt(view.available).removePrefix("$").removePrefix("-"), style = FiniaText.AmountXL.copy(fontSize = 38.sp), color = Green)
+        }
+        Box(
+            Modifier.fillMaxWidth().padding(top = 12.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White),
+        ) {
+            Box(Modifier.fillMaxWidth(view.pct / 100f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(view.pctColor))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Usado ${fmt(view.usedAmount)}", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                color = FiniaColors.TextPrimary, modifier = Modifier.weight(1f),
+            )
+            Text(
+                "de ${fmt(view.denomAmount)}", style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+                color = SoftInk,
             )
         }
-        if (view.showCorteNote && !edit) {
-            Text("Se reinicia el ${acc.corte} (fecha de corte)", style = FiniaText.SecondarySmall, color = SoftInk, modifier = Modifier.padding(top = 6.dp))
-        }
     }
 
+    // Corte · Próximo pago in one row, each with its icon and the days left.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DateCell(Modifier.weight(1f), Icons.Outlined.Event, "Corte", acc.corte)
+        Box(Modifier.size(width = 1.dp, height = 34.dp).background(FiniaColors.BorderSubtle))
+        DateCell(Modifier.weight(1f).padding(start = 14.dp), Icons.Filled.Payments, "Próximo pago", acc.pago)
+    }
+
+    Row(
+        Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+    ) {
+        CountPill(Icons.Rounded.ArrowUpward, FiniaColors.Danger, gastos, "gastos")
+        CountPill(Icons.Rounded.ArrowDownward, Green, abonos, "ingresos")
+        CountPill(Icons.Rounded.SwapHoriz, SoftInk, transf, "transf.")
+    }
+}
+
+/** Credit card, edit mode: what the slider sets (card credit or personal limit) plus Corte / Próx. pago. */
+@Composable
+private fun CreditEditSection(state: FiniaUiState, vm: FiniaViewModel, acc: Account, view: com.devmastercrack.finia.presentation.finia.AccountView) {
     SegmentedControl(
-        options = listOf("Mi tarjeta", "Mi límite"),
+        options = listOf("Crédito de la tarjeta", "Mi límite"),
         selectedIndex = if (state.creditPrimaryView == CreditPrimaryView.CAPACIDAD) 0 else 1,
         onSelect = { vm.setCreditPrimaryView(if (it == 0) CreditPrimaryView.CAPACIDAD else CreditPrimaryView.LIMITE) },
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
     )
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(view.denomLabel, style = FiniaText.LabelSmall, color = SoftInk)
+        Text(fmt(state.accountConfigDenomValue), style = FiniaText.RowTitleBold.copy(fontSize = 15.sp), color = FiniaColors.TextPrimary)
+    }
+    Slider(
+        value = state.accountConfigDenomValue.toFloat(),
+        onValueChange = { vm.onDenomSliderChange(it.toDouble()) },
+        valueRange = 500f..100000f,
+        colors = SliderDefaults.colors(thumbColor = Green, activeTrackColor = Green),
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        MiniStatBox(Modifier.weight(1f), "Corte", state.accountConfigCorte, onClick = { vm.openAccCal(AccCalField.CORTE) })
+        MiniStatBox(Modifier.weight(1f), "Próx. pago", state.accountConfigPago, onClick = { vm.openAccCal(AccCalField.PAGO) })
+    }
+}
 
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        MiniStatBox(Modifier.weight(1f), "Gastado", fmt(view.usedAmount))
-        MiniStatBox(
-            Modifier.weight(1f), "Corte", if (edit) state.accountConfigCorte else acc.corte ?: "",
-            onClick = if (edit) ({ vm.openAccCal(AccCalField.CORTE) }) else null,
-        )
-        MiniStatBox(
-            Modifier.weight(1f), "Próx. pago", if (edit) state.accountConfigPago else acc.pago ?: "",
-            onClick = if (edit) ({ vm.openAccCal(AccCalField.PAGO) }) else null,
+@Composable
+private fun PanelTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp),
+        color = if (selected) Green else SoftInk,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(if (selected) Color.White else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
+}
+
+@Composable
+private fun DateCell(modifier: Modifier, icon: ImageVector, label: String, value: String?) {
+    val days = remember(value) { daysUntilDay(value) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(GreenSoft), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = Green, modifier = Modifier.size(18.dp))
+        }
+        Column(Modifier.padding(start = 10.dp)) {
+            Text(label, style = SmallLabel, color = SoftInk, maxLines = 1)
+            val shown = value?.trim().orEmpty().let { if (it.all(Char::isDigit) && it.isNotEmpty()) "Día $it" else it.ifEmpty { "—" } }
+            Text(shown, style = FiniaText.RowTitleBold.copy(fontSize = 15.sp, lineHeight = 18.sp), color = FiniaColors.TextPrimary, maxLines = 1)
+            if (days != null) {
+                Text(
+                    when (days) { 0 -> "Hoy"; 1 -> "Mañana"; else -> "En $days días" },
+                    style = SmallLabel.copy(fontWeight = FontWeight.SemiBold), color = Green, maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CountPill(icon: ImageVector, color: Color, count: Int, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+        Text(
+            "$count $label", style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.5.sp),
+            color = SoftInk, modifier = Modifier.padding(start = 4.dp),
         )
     }
+}
+
+@Composable
+private fun NavArrow(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(Modifier.size(36.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = description, tint = FiniaColors.TextPrimary, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Days from today to the next time the month reaches the label's day ("28", "15 dic" → 28 / 15). */
+private fun daysUntilDay(label: String?): Int? {
+    val day = label?.let { Regex("""^\s*(\d{1,2})""").find(it)?.groupValues?.get(1)?.toIntOrNull() } ?: return null
+    if (day !in 1..31) return null
+    val today = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+    }
+    val target = (today.clone() as java.util.Calendar).apply {
+        set(java.util.Calendar.DAY_OF_MONTH, minOf(day, getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
+        if (before(today)) {
+            set(java.util.Calendar.DAY_OF_MONTH, 1)
+            add(java.util.Calendar.MONTH, 1)
+            set(java.util.Calendar.DAY_OF_MONTH, minOf(day, getActualMaximum(java.util.Calendar.DAY_OF_MONTH)))
+        }
+    }
+    return ((target.timeInMillis - today.timeInMillis + 3_600_000L) / 86_400_000L).toInt()
 }
 
 /** The account's icon on its card color (light cards get a thin border so they don't vanish on white). */
