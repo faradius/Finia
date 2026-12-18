@@ -92,6 +92,16 @@ fun netWorth(accounts: List<Account>, debts: List<Debt>, settled: Set<Int>): Dou
 fun accountsBalance(accounts: List<Account>): Double =
     accounts.filter { it.tipo == AccountType.CASH || it.tipo == AccountType.DEBIT }.sumOf { it.saldo }
 
+/**
+ * Movimientos que cuentan para Ingresos/Gastos de Inicio: todos los registrados (no solo del
+ * mes) en cuentas de efectivo o débito. Sin tarjetas de crédito ni otras cuentas, y sin
+ * transferencias (solo mueven dinero entre tus cuentas).
+ */
+fun cashAndDebitTx(tx: List<Transaction>, accounts: List<Account>): List<Transaction> {
+    val ids = accounts.filter { it.tipo == AccountType.CASH || it.tipo == AccountType.DEBIT }.map { it.id }.toSet()
+    return tx.filter { it.cuentaId in ids && it.categoria != "Transferencia" }
+}
+
 fun totalIngresos(tx: List<Transaction>): Double = tx.filter { it.monto > 0 }.sumOf { it.monto }
 fun totalGastos(tx: List<Transaction>): Double = tx.filter { it.monto < 0 }.sumOf { -it.monto }
 

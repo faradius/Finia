@@ -70,6 +70,7 @@ import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.MovementsEmptyState
 import com.devmastercrack.finia.presentation.finia.components.RecentMovementRow
 import com.devmastercrack.finia.presentation.finia.accountsBalance
+import com.devmastercrack.finia.presentation.finia.cashAndDebitTx
 import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.TxFlow
 import com.devmastercrack.finia.presentation.finia.totalGastos
@@ -86,8 +87,12 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
     val month = monthAt(state.homeScreenMonthOffset)
     val monthLabel = MESES_FULL[month.monthValue - 1]
     val monthTx = remember(state.recentTx, month) { inMonth(state.recentTx, month) }
-    val ingresos = remember(monthTx) { totalIngresos(monthTx) }
-    val gastos = remember(monthTx) { totalGastos(monthTx) }
+    // Ingresos/Gastos are the all-time totals (not just the browsed month) of movements in cash
+    // and debit accounts only. state.recentTx is the live Firestore list, so saving, editing or
+    // deleting a movement updates them at once.
+    val homeTx = remember(state.recentTx, state.accounts) { cashAndDebitTx(state.recentTx, state.accounts) }
+    val ingresos = remember(homeTx) { totalIngresos(homeTx) }
+    val gastos = remember(homeTx) { totalGastos(homeTx) }
     // Tapping Ingresos/Gastos filters "Movimientos recientes" by flow, same as AccountsScreen's
     // Gastado/Ingresos cards filter that screen's own transaction list.
     val filteredRecentTx = remember(monthTx, state.homeScreenFlowFilter) {
