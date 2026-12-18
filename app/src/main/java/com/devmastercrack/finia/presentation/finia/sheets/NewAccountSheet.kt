@@ -1,5 +1,6 @@
 package com.devmastercrack.finia.presentation.finia.sheets
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -7,8 +8,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -19,24 +18,21 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -72,10 +67,11 @@ import com.devmastercrack.finia.presentation.finia.util.num
 /** Pink used across this sheet — it deliberately carries no green. */
 val NewAccountPink = Color(0xFFD6457A)
 private val PinkSoft = Color(0xFFFBE7EF)
-private val FieldBorder = Color(0xFFE9E3E6)
-private val LabelColor = Color(0xFF3B3E38)
-private val HintColor = Color(0xFF9A9C96)
-private val HelpColor = Color(0xFF7C7F78)
+private val PinkTrack = Color(0xFFF6DCE6)
+private val RowBg = Color(0xFFF7F4F5)
+private val ChipBorder = Color(0xFFE9E3E6)
+private val HintColor = Color(0xFFB4B6B0)
+private val HelpColor = Color(0xFF8A8D86)
 
 /** Colors offered in "Color e ícono" (no green on this sheet). */
 private val SheetSwatches = listOf(
@@ -91,12 +87,6 @@ private val SheetBanks = listOf(
 private const val OtherBank = "Otro banco…"
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
-
-private fun typeLabel(t: AccountType) = when (t) {
-    AccountType.CREDIT -> "Tarjeta de crédito"
-    AccountType.DEBIT -> "Débito"
-    else -> "Efectivo"
-}
 
 /**
  * Name the new account will get: the nickname if there is one, otherwise the bank
@@ -114,13 +104,20 @@ fun FiniaUiState.newAccountResolvedName(): String {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+/**
+ * The single "Nueva cuenta" sheet (pink, with Efectivo/Débito/Crédito tabs). Every entry
+ * point — "Agregar cuenta", the empty state, the account picker and the first movement —
+ * opens this one through [FiniaViewModel.openNewAccountSheet].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
     val tipo = state.newAccountTipo
     val isCredit = tipo == AccountType.CREDIT
     val hasBank = tipo == AccountType.DEBIT || isCredit
-    val usadoOver = isCredit && num(state.newAccountUsado) > num(state.newAccountCapacidad)
+    val limite = num(state.newAccountCapacidad)
+    val usado = num(state.newAccountUsado)
+    val usadoOver = isCredit && usado > limite
     val resolvedName = state.newAccountResolvedName()
     // Movements pick their account by name, so two accounts can't share one.
     val nombreRepetido = resolvedName.isNotEmpty() &&
@@ -142,131 +139,115 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                 Modifier
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp),
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) { SheetHandle() }
+                SheetHandle(Modifier.padding(top = 4.dp))
+                Text("Nueva cuenta", style = FiniaText.SheetTitle, color = FiniaColors.TextPrimary, modifier = Modifier.padding(top = 2.dp))
+
+                TypeTabs(tipo, Modifier.padding(top = 14.dp)) { vm.setNewAccountTipo(it) }
+
+                // Big amount: the limit for credit, today's balance otherwise.
                 Text(
-                    "Nueva cuenta",
-                    style = FiniaText.SheetTitle,
-                    color = FiniaColors.TextPrimary,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
-
-                TypeTabs(tipo, Modifier.padding(top = 16.dp)) { vm.setNewAccountTipo(it) }
-
-                // Type card: carries the chosen color and icon, tap to change them.
-                TypeCard(
-                    emoji = state.newAccountEmoji,
-                    color = state.newAccountColor,
-                    title = typeLabel(tipo),
-                    subtitle = resolvedName.ifEmpty { null }?.takeIf { it != typeLabel(tipo) },
-                    open = state.newAccountEmojiPickerOpen,
-                    onClick = vm::toggleNewAccountEmojiPicker,
+                    if (isCredit) "Límite de crédito" else "¿Cuánto tienes hoy?",
+                    style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp),
+                    color = HelpColor,
                     modifier = Modifier.padding(top = 18.dp),
                 )
-                if (state.newAccountEmojiPickerOpen) {
-                    ColorIconPicker(state, vm, Modifier.padding(top = 10.dp))
+                if (isCredit) {
+                    BigAmount(state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) }, 48.sp)
+                } else {
+                    BigAmount(state.newAccountSaldo, { vm.onNewAccountSaldoChange(cleanAmountInput(it)) }, 48.sp)
                 }
 
-                if (hasBank) {
-                    FieldLabel("Banco")
-                    BankDropdown(state.newAccountBanco, vm::onNewAccountBancoChange)
-                }
-
-                FieldLabel(if (hasBank) "Apodo (opcional)" else "Nombre (opcional)")
-                TextBox(
+                // Nickname, centered and large; optional because it falls back to the bank.
+                NameField(
                     value = state.newAccountName,
                     onChange = vm::onNewAccountNameChange,
-                    placeholder = when (tipo) {
-                        AccountType.CREDIT -> "Ej: Oro, Platino"
-                        AccountType.DEBIT -> "Ej: Nómina, Ahorro"
-                        else -> "Ej: Cartera, Alcancía"
-                    },
-                    capitalization = KeyboardCapitalization.Sentences,
-                    isError = nombreRepetido,
+                    placeholder = if (hasBank && state.newAccountBanco.isNotBlank()) resolvedName else "Nombre de la cuenta",
                 )
-                if (nombreRepetido) {
-                    HelpText("Ya tienes una cuenta con ese nombre. Ponle otro apodo.", FiniaColors.Danger)
-                }
-
-                if (hasBank) {
-                    FieldLabel("Red")
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        CardNetwork.entries.forEach { n ->
-                            SelectChip(networkLabel(n), n == state.newAccountNetwork) { vm.setNewAccountNetwork(n) }
-                        }
-                    }
-                }
+                Text(
+                    when {
+                        nombreRepetido -> "Ya tienes una cuenta con ese nombre."
+                        hasBank -> "Opcional: si lo dejas vacío usamos el banco."
+                        else -> "Opcional. Ej: Cartera, Alcancía."
+                    },
+                    style = TextStyle(fontSize = 12.5.sp),
+                    color = if (nombreRepetido) FiniaColors.Danger else HelpColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
 
                 if (isCredit) {
-                    FieldLabel("Cupo total")
-                    AmountBox(state.newAccountCapacidad, { vm.onNewAccountCapacidadChange(cleanAmountInput(it)) })
-                    HelpText("Tu límite de crédito.")
-
-                    FieldLabel("Deuda actual (opcional)")
-                    AmountBox(state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, isError = usadoOver)
-                    if (usadoOver) {
-                        HelpText("No puede ser mayor que el cupo.", FiniaColors.Danger)
-                    } else {
-                        HelpText("Lo que ya debes en la tarjeta.")
+                    UsedAmount(state.newAccountUsado, { vm.onNewAccountUsadoChange(cleanAmountInput(it)) }, usadoOver)
+                    val progress = if (limite > 0) (usado / limite).toFloat().coerceIn(0f, 1f) else 0f
+                    Box(
+                        Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(PinkTrack),
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth(progress).height(6.dp).clip(RoundedCornerShape(3.dp))
+                                .background(if (usadoOver) FiniaColors.Danger else NewAccountPink),
+                        )
                     }
+                    Text(
+                        if (usadoOver) "Lo usado no puede pasar del límite." else "Lo que ya debes en la tarjeta (opcional).",
+                        style = TextStyle(fontSize = 12.5.sp),
+                        color = if (usadoOver) FiniaColors.Danger else HelpColor,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
 
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            FieldLabel("Día de corte")
-                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Ej: 28", keyboardType = KeyboardType.Number)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            FieldLabel("Día de pago")
-                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Ej: 15", keyboardType = KeyboardType.Number)
-                        }
+                Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (hasBank) {
+                        BankRow(state.newAccountBanco, vm::onNewAccountBancoChange)
+                        NetworkRow(state.newAccountNetwork, vm::setNewAccountNetwork)
                     }
-                    HelpText("Día del mes (1 al 31).")
-                } else {
-                    FieldLabel(if (hasBank) "¿Cuánto tienes hoy? (opcional)" else "Saldo inicial (opcional)")
-                    AmountBox(state.newAccountSaldo, { vm.onNewAccountSaldoChange(cleanAmountInput(it)) })
-                    HelpText("Los movimientos lo irán ajustando.")
+                    ColorIconRow(state, vm)
+                    if (isCredit) {
+                        DayRow("✂️", "Día de corte", state.newAccountCorte, vm::onNewAccountCorteChange, "28")
+                        DayRow("📅", "Día de pago", state.newAccountPago, vm::onNewAccountPagoChange, "15")
+                        Text(
+                            "Día del mes, del 1 al 31.",
+                            style = TextStyle(fontSize = 12.5.sp),
+                            color = HelpColor,
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
             }
 
-            // Cancelar / Guardar stay fixed at the bottom.
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(start = 12.dp, end = 22.dp, top = 12.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            // Guardar stays fixed at the bottom.
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TextButton(
-                    onClick = vm::closeNewAccountSheet,
-                    modifier = Modifier.weight(0.8f).height(54.dp),
-                ) {
-                    Text("Cancelar", style = FiniaText.Button.copy(fontSize = 15.sp), color = FiniaColors.TextPrimary)
+                if (bancoFalta) {
+                    Text(
+                        "Elige el banco para poder guardar.",
+                        style = TextStyle(fontSize = 12.5.sp),
+                        color = HelpColor,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
                 }
                 Button(
                     onClick = vm::addNewAccount,
                     enabled = !disabled,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NewAccountPink,
-                        disabledContainerColor = NewAccountPink.copy(alpha = 0.4f),
+                        disabledContainerColor = NewAccountPink.copy(alpha = 0.45f),
+                        disabledContentColor = Color.White,
                     ),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.weight(1.4f).height(54.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
                 ) {
-                    Text("Guardar", style = FiniaText.Button.copy(fontSize = 15.sp), color = Color.White)
+                    Text("Guardar", style = FiniaText.Button.copy(fontSize = 16.sp), color = Color.White)
                 }
             }
         }
     }
 }
-
-private val FieldText = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp, color = FiniaColors.TextPrimary)
 
 private fun networkLabel(n: CardNetwork) = when (n) {
     CardNetwork.VISA -> "Visa"
@@ -275,136 +256,184 @@ private fun networkLabel(n: CardNetwork) = when (n) {
 }
 
 @Composable
-private fun FieldLabel(text: String) {
-    Text(
-        text,
-        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-        color = LabelColor,
-        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun HelpText(text: String, color: Color = HelpColor) {
-    Text(text, style = TextStyle(fontSize = 12.5.sp), color = color, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
-}
-
-/** Rounded, outlined box shared by every field so they all look the same. */
-@Composable
-private fun FieldShell(
-    modifier: Modifier = Modifier,
-    focused: Boolean = false,
-    isError: Boolean = false,
-    onClick: (() -> Unit)? = null,
-    content: @Composable RowScope.() -> Unit,
-) {
-    val borderColor = when {
-        isError -> FiniaColors.Danger
-        focused -> NewAccountPink
-        else -> FieldBorder
-    }
+private fun TypeTabs(selected: AccountType, modifier: Modifier = Modifier, onSelect: (AccountType) -> Unit) {
     Row(
-        modifier
-            .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .border(if (focused || isError) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
+        modifier.widthIn(max = 320.dp).fillMaxWidth().background(FiniaColors.SurfaceNeutral2, RoundedCornerShape(22.dp)).padding(4.dp),
+    ) {
+        SheetTabs.forEach { (tp, label) ->
+            val sel = tp == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(if (sel) Color.White else Color.Transparent)
+                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onSelect(tp) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = FiniaText.ChipMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
+                    color = if (sel) NewAccountPink else FiniaColors.TextSecondary,
+                )
+            }
+        }
+    }
 }
 
+/** Large centered amount, pink like the references ("$0" placeholder). */
 @Composable
-private fun TextBox(
-    value: String,
-    onChange: (String) -> Unit,
-    placeholder: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    capitalization: KeyboardCapitalization = KeyboardCapitalization.Words,
-    isError: Boolean = false,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    var focused by remember { mutableStateOf(false) }
+private fun BigAmount(value: String, onChange: (String) -> Unit, size: androidx.compose.ui.unit.TextUnit) {
+    val style = TextStyle(fontWeight = FontWeight.Black, fontSize = size, color = NewAccountPink, textAlign = TextAlign.Center)
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        textStyle = FieldText,
+        textStyle = style,
         singleLine = true,
-        visualTransformation = visualTransformation,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = keyboardType,
-            capitalization = if (keyboardType == KeyboardType.Text) capitalization else KeyboardCapitalization.None,
-            imeAction = ImeAction.Next,
-        ),
-        modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
+        visualTransformation = CurrencyVisualTransformation,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth(),
         decorationBox = { inner ->
-            FieldShell(focused = focused, isError = isError) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (value.isEmpty()) Text(placeholder, style = FieldText, color = HintColor)
-                    inner()
-                }
-                if (trailing != null) trailing()
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (value.isEmpty()) Text("$0", style = style.copy(color = NewAccountPink.copy(alpha = 0.45f)))
+                inner()
             }
         },
     )
 }
 
 @Composable
-private fun AmountBox(value: String, onChange: (String) -> Unit, isError: Boolean = false) {
-    TextBox(
+private fun NameField(value: String, onChange: (String) -> Unit, placeholder: String) {
+    val style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 26.sp, color = FiniaColors.TextPrimary, textAlign = TextAlign.Center)
+    BasicTextField(
         value = value,
-        onChange = onChange,
-        placeholder = "$0",
-        keyboardType = KeyboardType.Decimal,
-        isError = isError,
-        visualTransformation = CurrencyVisualTransformation,
-        trailing = { Text("MXN", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = NewAccountPink) },
+        onValueChange = onChange,
+        textStyle = style,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+        decorationBox = { inner ->
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (value.isEmpty()) Text(placeholder, style = style.copy(color = HintColor), maxLines = 1)
+                inner()
+            }
+        },
+    )
+}
+
+/** "$0 usado" line under the name, credit only. */
+@Composable
+private fun UsedAmount(value: String, onChange: (String) -> Unit, isError: Boolean) {
+    val color = if (isError) FiniaColors.Danger else NewAccountPink
+    val style = TextStyle(fontWeight = FontWeight.Black, fontSize = 28.sp, color = color)
+    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.Bottom) {
+        BasicTextField(
+            value = value,
+            onValueChange = onChange,
+            textStyle = style,
+            singleLine = true,
+            visualTransformation = CurrencyVisualTransformation,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+            modifier = Modifier.widthIn(min = 40.dp, max = 220.dp),
+            decorationBox = { inner ->
+                Box {
+                    if (value.isEmpty()) Text("$0", style = style)
+                    inner()
+                }
+            },
+        )
+        Text(
+            "usado",
+            style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp),
+            color = HelpColor,
+            modifier = Modifier.padding(start = 8.dp, bottom = 5.dp),
+        )
+    }
+}
+
+/** Rounded gray row with an icon bubble, label and trailing content (the references' rows). */
+@Composable
+private fun SheetRow(
+    icon: String,
+    label: String,
+    onClick: (() -> Unit)? = null,
+    chevron: Boolean = onClick != null,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(RowBg)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Text(icon, fontSize = 17.sp)
+        }
+        Text(
+            label,
+            style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp),
+            color = FiniaColors.TextPrimary,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        trailing()
+        if (chevron) {
+            Text("›", fontSize = 20.sp, color = HelpColor, modifier = Modifier.padding(start = 8.dp, end = 4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RowValue(text: String) {
+    Text(
+        text,
+        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+        color = NewAccountPink,
+        maxLines = 1,
+        modifier = Modifier.widthIn(max = 170.dp),
     )
 }
 
 @Composable
-private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
+private fun BankRow(banco: String, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     // Free text when the bank isn't in the list (or the user chose "Otro banco").
     var custom by rememberSaveable { mutableStateOf(banco.isNotBlank() && banco !in SheetBanks) }
 
     if (custom) {
-        TextBox(
-            value = banco,
-            onChange = onChange,
-            placeholder = "Escribe el nombre del banco",
-            trailing = {
-                Text(
-                    "Lista",
-                    style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                    color = NewAccountPink,
-                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
-                        custom = false
-                        onChange("")
-                        expanded = true
-                    }.padding(6.dp),
-                )
-            },
-        )
+        SheetRow("🏦", "Banco", chevron = false) {
+            InlineInput(
+                value = banco,
+                onChange = onChange,
+                placeholder = "Escríbelo",
+                keyboardType = KeyboardType.Text,
+                width = 140.dp,
+            )
+            Text(
+                "Lista",
+                style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                color = NewAccountPink,
+                modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                    custom = false
+                    onChange("")
+                    expanded = true
+                }.padding(6.dp),
+            )
+        }
         return
     }
 
     Box {
-        FieldShell(focused = expanded, onClick = { expanded = true }) {
-            Text(
-                banco.ifBlank { "Selecciona tu banco" },
-                style = FieldText,
-                color = if (banco.isBlank()) HintColor else FiniaColors.TextPrimary,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = NewAccountPink,
-            )
+        SheetRow("🏦", "Banco", onClick = { expanded = true }) {
+            if (banco.isBlank()) {
+                Text("Elegir", style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 15.sp), color = HintColor)
+            } else {
+                RowValue(banco)
+            }
         }
         DropdownMenu(
             expanded = expanded,
@@ -419,7 +448,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
                     text = {
                         Text(
                             b,
-                            style = FieldText.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
+                            style = TextStyle(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 16.sp),
                             color = if (b == OtherBank || sel) NewAccountPink else FiniaColors.TextPrimary,
                         )
                     },
@@ -438,116 +467,140 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
     }
 }
 
+/** Card network as chips right inside the row: Visa · Mastercard · Amex. */
 @Composable
-private fun SelectChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) PinkSoft else Color.White)
-            .border(if (selected) 1.5.dp else 1.dp, if (selected) NewAccountPink else FieldBorder, RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 11.dp),
-    ) {
-        Text(
-            label,
-            style = TextStyle(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontSize = 15.sp),
-            color = if (selected) NewAccountPink else FiniaColors.TextPrimary,
-        )
-    }
-}
-
-@Composable
-private fun TypeTabs(selected: AccountType, modifier: Modifier = Modifier, onSelect: (AccountType) -> Unit) {
-    Row(
-        modifier.fillMaxWidth().background(FiniaColors.SurfaceNeutral2, RoundedCornerShape(16.dp)).padding(4.dp),
-    ) {
-        SheetTabs.forEach { (tp, label) ->
-            val sel = tp == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (sel) Color.White else Color.Transparent)
-                    .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { onSelect(tp) }
-                    .padding(vertical = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    style = FiniaText.ChipMedium.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
-                    color = if (sel) NewAccountPink else FiniaColors.TextPrimary,
-                )
-            }
-        }
-    }
-}
-
-/** Card for the account type, tinted with the chosen color; tap to change color and icon. */
-@Composable
-private fun TypeCard(
-    emoji: String,
-    color: Color,
-    title: String,
-    subtitle: String?,
-    open: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(color.copy(alpha = 0.09f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(color), contentAlignment = Alignment.Center) {
-            Text(emoji, fontSize = 20.sp)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp), color = FiniaColors.TextPrimary)
-            if (subtitle != null) {
-                Text(subtitle, style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp), color = HelpColor, maxLines = 1)
-            }
-        }
-        Text(
-            if (open) "Listo" else "Color e ícono",
-            style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-            color = NewAccountPink,
-        )
-    }
-}
-
-@Composable
-private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
+private fun NetworkRow(selected: CardNetwork, onSelect: (CardNetwork) -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FiniaColors.SurfaceNeutral).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(RowBg).padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            SheetSwatches.forEach { c ->
-                val sel = c == state.newAccountColor
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape)
-                        .border(2.dp, if (sel) c else Color.Transparent, CircleShape)
-                        .clickable { vm.setNewAccountColor(c) }
-                        .padding(5.dp).clip(CircleShape).background(c),
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                Text("💳", fontSize = 17.sp)
             }
+            Text(
+                "Red de la tarjeta",
+                style = TextStyle(fontWeight = FontWeight.Medium, fontSize = 16.sp),
+                color = FiniaColors.TextPrimary,
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            NewAccountEmojiOptions.forEach { e ->
-                val sel = e == state.newAccountEmoji
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CardNetwork.entries.forEach { n ->
+                val sel = n == selected
                 Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) state.newAccountColor.copy(alpha = 0.18f) else Color.White)
-                        .clickable { vm.setNewAccountEmoji(e) },
+                    Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (sel) PinkSoft else Color.White)
+                        .border(if (sel) 1.5.dp else 1.dp, if (sel) NewAccountPink else ChipBorder, RoundedCornerShape(14.dp))
+                        .clickable { onSelect(n) }
+                        .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(e, fontSize = 18.sp) }
+                ) {
+                    Text(
+                        networkLabel(n),
+                        style = TextStyle(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, fontSize = 14.sp),
+                        color = if (sel) NewAccountPink else FiniaColors.TextPrimary,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun ColorIconRow(state: FiniaUiState, vm: FiniaViewModel) {
+    val open = state.newAccountEmojiPickerOpen
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(RowBg)) {
+        SheetRow("🎨", "Color e ícono", onClick = vm::toggleNewAccountEmojiPicker, chevron = !open) {
+            Box(
+                Modifier.size(30.dp).clip(CircleShape).background(state.newAccountColor),
+                contentAlignment = Alignment.Center,
+            ) { Text(state.newAccountEmoji, fontSize = 15.sp) }
+            if (open) {
+                Text(
+                    "Listo",
+                    style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
+                    color = NewAccountPink,
+                    modifier = Modifier.padding(start = 10.dp, end = 4.dp),
+                )
+            }
+        }
+        AnimatedVisibility(open) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    SheetSwatches.forEach { c ->
+                        val sel = c == state.newAccountColor
+                        Box(
+                            Modifier.size(38.dp).clip(CircleShape)
+                                .border(2.dp, if (sel) c else Color.Transparent, CircleShape)
+                                .clickable { vm.setNewAccountColor(c) }
+                                .padding(5.dp).clip(CircleShape).background(c),
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    NewAccountEmojiOptions.forEach { e ->
+                        val sel = e == state.newAccountEmoji
+                        Box(
+                            Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) state.newAccountColor.copy(alpha = 0.18f) else Color.White)
+                                .clickable { vm.setNewAccountEmoji(e) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(e, fontSize = 18.sp) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayRow(icon: String, label: String, value: String, onChange: (String) -> Unit, placeholder: String) {
+    SheetRow(icon, label, chevron = false) {
+        InlineInput(value, onChange, "Ej: $placeholder", KeyboardType.Number, width = 76.dp, center = true)
+    }
+}
+
+/** Small white input that sits on the right side of a row. */
+@Composable
+private fun InlineInput(
+    value: String,
+    onChange: (String) -> Unit,
+    placeholder: String,
+    keyboardType: KeyboardType,
+    width: androidx.compose.ui.unit.Dp,
+    center: Boolean = false,
+) {
+    val style = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        color = NewAccountPink,
+        textAlign = if (center) TextAlign.Center else TextAlign.Start,
+    )
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        textStyle = style,
+        singleLine = true,
+        visualTransformation = VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            capitalization = if (keyboardType == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None,
+            imeAction = ImeAction.Next,
+        ),
+        modifier = Modifier.width(width),
+        decorationBox = { inner ->
+            Box(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color.White).padding(horizontal = 10.dp, vertical = 9.dp),
+                contentAlignment = if (center) Alignment.Center else Alignment.CenterStart,
+            ) {
+                if (value.isEmpty()) Text(placeholder, style = style.copy(color = HintColor, fontWeight = FontWeight.Medium))
+                inner()
+            }
+        },
+    )
 }
