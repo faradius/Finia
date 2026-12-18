@@ -88,7 +88,7 @@ private val HelpColor = Color(0xFF7C7F78)
 /** Colors offered for the account's icon circle; the type's default color is prepended. */
 private val SheetSwatches = listOf(
     Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
-    Color(0xFF7B4FBF), Color(0xFF1A1C19),
+    Color(0xFF7B4FBF), Color(0xFFD6567A), Color(0xFF1A1C19),
 )
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
@@ -176,7 +176,7 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                     HelpText("Ese nombre ya existe.", FiniaColors.Danger)
                 }
                 if (state.newAccountEmojiPickerOpen) {
-                    ColorIconPicker(state, vm, Modifier.padding(top = 10.dp))
+                    ColorIconPicker(state, vm)
                 }
 
                 if (hasBank) {
@@ -511,32 +511,14 @@ private fun IconCircle(emoji: String, color: Color, open: Boolean, onClick: () -
 }
 
 @Composable
-private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(FiniaColors.SurfaceNeutral).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            (listOf(newAccountIconColorFor(state.newAccountTipo)) + SheetSwatches).distinct().forEach { c ->
-                val sel = c == state.newAccountColor
-                Box(
-                    Modifier.size(38.dp).clip(CircleShape)
-                        .border(2.dp, if (sel) c else Color.Transparent, CircleShape)
-                        .clickable { vm.setNewAccountColor(c) }
-                        .padding(5.dp).clip(CircleShape).background(c),
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            NewAccountEmojiOptions.forEach { e ->
-                val sel = e == state.newAccountEmoji
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (sel) state.newAccountColor.copy(alpha = 0.18f) else Color.White)
-                        .clickable { vm.setNewAccountEmoji(e) },
-                    contentAlignment = Alignment.Center,
-                ) { Text(e, fontSize = 18.sp) }
-            }
-        }
-    }
+private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel) {
+    IconColorPickerSheet(
+        emoji = state.newAccountEmoji,
+        color = state.newAccountColor,
+        icons = NewAccountEmojiOptions,
+        colors = (listOf(newAccountIconColorFor(state.newAccountTipo)) + SheetSwatches).distinct(),
+        onPickEmoji = vm::setNewAccountEmoji,
+        onPickColor = vm::setNewAccountColor,
+        onDismiss = vm::toggleNewAccountEmojiPicker,
+    )
 }

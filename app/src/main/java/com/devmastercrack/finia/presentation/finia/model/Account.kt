@@ -72,7 +72,12 @@ fun newAccountIconColorFor(type: AccountType): Color = when (type) {
     else -> FiniaColors.Accent
 }
 
-val NewAccountEmojiOptions = listOf("🏦", "💵", "🐷", "💳", "🪙", "🎯", "✈️", "🛍️")
+val NewAccountEmojiOptions = listOf(
+    "🏦", "💵", "🐷", "💳",
+    "🪙", "💰", "👛", "💼",
+    "🎯", "✈️", "🛍️", "🏠",
+    "🚗", "🎓", "❤️", "📱",
+)
 val AccountEmojiOptions = listOf("💵", "🐷", "💳", "🏦", "🪙", "💰", "🎯", "📱")
 val NewCategoryEmojiOptions = listOf("🏷️", "🍔", "🚗", "🏠", "💼", "🎉", "❤️", "🎓", "✈️", "🎮", "🛒", "☕")
 

@@ -1,0 +1,158 @@
+package com.devmastercrack.finia.presentation.finia.sheets
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.devmastercrack.finia.core.theme.FiniaColors
+import com.devmastercrack.finia.core.theme.FiniaText
+import com.devmastercrack.finia.presentation.finia.components.SheetHandle
+
+private const val IconsPerRow = 4
+
+/**
+ * "Ícono y color": big preview of the account circle, a roomy icon grid and a row of
+ * color swatches. Each pick applies right away; "Listo" closes the sheet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IconColorPickerSheet(
+    emoji: String,
+    color: Color,
+    icons: List<String>,
+    colors: List<Color>,
+    onPickEmoji: (String) -> Unit,
+    onPickColor: (Color) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val previewColor by animateColorAsState(color, tween(300), label = "previewColor")
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = Color.White,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        dragHandle = null,
+    ) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) { SheetHandle() }
+                Text(
+                    "Ícono y color",
+                    style = FiniaText.SheetTitle,
+                    color = FiniaColors.TextPrimary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+
+                Box(
+                    Modifier.padding(top = 18.dp).size(88.dp).clip(CircleShape).background(previewColor),
+                    contentAlignment = Alignment.Center,
+                ) { Text(emoji, fontSize = 40.sp) }
+
+                SectionLabel("Ícono", Modifier.padding(top = 22.dp))
+                Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    icons.chunked(IconsPerRow).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            row.forEach { e ->
+                                val sel = e == emoji
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .aspectRatio(1f)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (sel) SheetAccentSoft else FiniaColors.SurfaceNeutral)
+                                        .border(2.dp, if (sel) SheetAccent else Color.Transparent, RoundedCornerShape(18.dp))
+                                        .clickable(onClickLabel = "Elegir ícono") { onPickEmoji(e) },
+                                    contentAlignment = Alignment.Center,
+                                ) { Text(e, fontSize = 28.sp) }
+                            }
+                            // Keep cells the same size on an incomplete last row.
+                            repeat(IconsPerRow - row.size) { Box(Modifier.weight(1f)) }
+                        }
+                    }
+                }
+
+                SectionLabel("Color", Modifier.padding(top = 22.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    colors.forEach { c ->
+                        val sel = c == color
+                        Box(
+                            Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(c)
+                                .clickable(onClickLabel = "Elegir color") { onPickColor(c) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = Color.White, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp).height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SheetAccent),
+            ) {
+                Text("Listo", style = FiniaText.Button.copy(fontSize = 15.sp), color = Color.White)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+        color = Color(0xFF7C7F78),
+        modifier = modifier.fillMaxWidth(),
+    )
+}

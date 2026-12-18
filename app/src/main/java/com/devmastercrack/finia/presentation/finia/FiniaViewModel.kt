@@ -377,7 +377,7 @@ class FiniaViewModel @Inject constructor(
         )
     }
     fun toggleNewAccountEmojiPicker() = _state.update { it.copy(newAccountEmojiPickerOpen = !it.newAccountEmojiPickerOpen) }
-    fun setNewAccountEmoji(emoji: String) = _state.update { it.copy(newAccountEmoji = emoji, newAccountEmojiPickerOpen = false) }
+    fun setNewAccountEmoji(emoji: String) = _state.update { it.copy(newAccountEmoji = emoji) }
     fun setNewAccountColor(color: Color) = _state.update { it.copy(newAccountColor = color) }
     fun setNewAccountNetwork(network: CardNetwork) = _state.update { it.copy(newAccountNetwork = network) }
     fun onNewAccountBancoChange(value: String) = _state.update { it.copy(newAccountBanco = value) }
