@@ -2,6 +2,7 @@ package com.devmastercrack.finia.presentation.finia.model
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.devmastercrack.finia.core.theme.FiniaColors
 
 enum class AccountType(val label: String) {
@@ -70,6 +71,20 @@ fun newAccountIconColorFor(type: AccountType): Color = when (type) {
     AccountType.DEBIT -> Color(0xFF4A6375)
     AccountType.CREDIT -> Color(0xFF1A1C19)
     else -> FiniaColors.Accent
+}
+
+/**
+ * Card background for the color picked in "Ícono y color": the color paints the whole card;
+ * "Sin color" ([Color.Transparent]) gives the neutral card.
+ */
+fun accountCardBgFor(picked: Color): Color =
+    if (picked == Color.Transparent) FiniaColors.NeutralCardBg else picked
+
+/** Readable text color on top of [accountCardBgFor]: dark on light cards, cream on dark ones. */
+fun accountCardFgFor(picked: Color): Color = when {
+    picked == Color.Transparent -> FiniaColors.NeutralCardFg
+    picked.luminance() > 0.35f -> FiniaColors.NeutralCardFg
+    else -> FiniaColors.DebitCardFg
 }
 
 val NewAccountEmojiOptions = listOf(

@@ -44,13 +44,51 @@ import androidx.compose.ui.unit.sp
 import com.devmastercrack.finia.core.theme.FiniaColors
 import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.components.SheetHandle
+import com.devmastercrack.finia.presentation.finia.model.accountCardBgFor
+import com.devmastercrack.finia.presentation.finia.model.accountCardFgFor
+import androidx.compose.ui.graphics.luminance
 
 private const val IconsPerRow = 8
 private const val ColorsPerRow = 9
 
 /**
- * "Ícono y color": compact, content-height sheet — small live preview beside the title,
- * a dense icon grid and a row of color swatches. Each pick applies right away; "Listo" closes it.
+ * Mini account card painted with the picked card color ("Sin color" = neutral card),
+ * with the icon in its corner — the same look the account gets in "Mis cuentas".
+ */
+@Composable
+fun CardColorPreview(emoji: String, color: Color, modifier: Modifier = Modifier) {
+    val bg by animateColorAsState(accountCardBgFor(color), tween(300), label = "previewCardBg")
+    val fg by animateColorAsState(accountCardFgFor(color), tween(300), label = "previewCardFg")
+    val light = fg.luminance() < 0.5f
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .size(width = 76.dp, height = 48.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, if (light) FiniaColors.BorderSubtle else Color.Transparent, shape)
+            .semantics { contentDescription = if (color == Color.Transparent) "Tarjeta sin color" else "Tarjeta con el color elegido" }
+            .padding(7.dp),
+    ) {
+        // Name and balance hinted by two bars in the card's text color.
+        Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.size(width = 22.dp, height = 4.dp).clip(CircleShape).background(fg.copy(alpha = 0.55f)))
+            Box(Modifier.size(width = 36.dp, height = 6.dp).clip(CircleShape).background(fg))
+        }
+        Box(
+            Modifier
+                .align(Alignment.TopEnd)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(if (light) Color.White else Color.White.copy(alpha = 0.18f)),
+            contentAlignment = Alignment.Center,
+        ) { Text(emoji, fontSize = 12.sp) }
+    }
+}
+
+/**
+ * "Ícono y color": compact, content-height sheet — live card preview beside the title,
+ * a dense icon grid and the card color swatches. Each pick applies right away; "Listo" closes it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,10 +102,6 @@ fun IconColorPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // "Sin color" (transparent) previews as a light neutral circle so the icon stays legible.
-    val previewColor by animateColorAsState(
-        if (color == Color.Transparent) FiniaColors.SurfaceNeutral else color, tween(300), label = "previewColor",
-    )
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -90,11 +124,7 @@ fun IconColorPickerSheet(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape).background(previewColor)
-                            .border(1.dp, if (color == Color.Transparent) FiniaColors.BorderSubtle else Color.Transparent, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(emoji, fontSize = 24.sp) }
+                    CardColorPreview(emoji = emoji, color = color)
                     Text(
                         "Ícono y color",
                         style = FiniaText.SheetTitle,
@@ -159,7 +189,7 @@ fun IconColorPickerSheet(
                                                     .semantics { contentDescription = "Sin color" }
                                                 else Modifier,
                                             )
-                                            .clickable(onClickLabel = if (noColor) "Quitar color" else "Elegir color") { onPickColor(c) },
+                                            .clickable(onClickLabel = if (noColor) "Tarjeta sin color" else "Elegir color de la tarjeta") { onPickColor(c) },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (sel) Icon(Icons.Filled.Check, contentDescription = "Elegido", tint = if (noColor) FiniaColors.TextPrimary else Color.White, modifier = Modifier.size(16.dp))

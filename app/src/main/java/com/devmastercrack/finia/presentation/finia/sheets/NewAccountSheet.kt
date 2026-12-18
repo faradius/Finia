@@ -45,6 +45,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor
+import com.devmastercrack.finia.presentation.finia.model.accountCardBgFor
+import com.devmastercrack.finia.presentation.finia.model.accountCardFgFor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,7 +89,7 @@ private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
 /**
- * Colors offered for the account's icon circle (two compact rows). Includes every
+ * Colors offered for the account's card (two compact rows; "Sin color" = neutral card). Includes every
  * type's default color, so the palette keeps the same order on every tab.
  */
 private val SheetSwatches = listOf(
@@ -499,29 +502,29 @@ private fun TypeTabs(selected: AccountType, modifier: Modifier = Modifier, onSel
 }
 
 /**
- * Round icon in the account's color, same height as the name field beside it.
- * Tapping it opens (or closes) the color and icon picker.
+ * The account's icon on a swatch of its card color ("Sin color" = neutral card), same height
+ * as the name field beside it. Tapping it opens (or closes) the icon and card color picker.
  */
 @Composable
 private fun IconCircle(emoji: String, color: Color, open: Boolean, onClick: () -> Unit) {
-    val animatedColor by animateColorAsState(
-        if (color == Color.Transparent) FiniaColors.SurfaceNeutral else color, tween(350), label = "iconColor",
-    )
+    val animatedColor by animateColorAsState(accountCardBgFor(color), tween(350), label = "cardColor")
+    val lightCard = accountCardFgFor(color).luminance() < 0.5f
+    val shape = RoundedCornerShape(16.dp)
     Box(
         Modifier
             .size(54.dp)
-            .clip(CircleShape)
+            .clip(shape)
             .background(animatedColor)
             .border(
                 if (open) 3.dp else 1.dp,
                 when {
                     open -> GreenSoft
-                    color == Color.Transparent -> FiniaColors.BorderSubtle
+                    lightCard -> FiniaColors.BorderSubtle
                     else -> Color.Transparent
                 },
-                CircleShape,
+                shape,
             )
-            .clickable(onClickLabel = "Cambiar color e ícono", onClick = onClick),
+            .clickable(onClickLabel = "Cambiar ícono y color de la tarjeta", onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(emoji, fontSize = 24.sp)

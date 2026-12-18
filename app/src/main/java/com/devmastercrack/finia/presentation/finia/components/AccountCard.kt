@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,6 +59,9 @@ fun AccountCard(
         is CardBackground.Solid -> Modifier.background(bg.color)
         is CardBackground.Gradient -> Modifier.background(bg.brush)
     }
+    // Light cards ("Sin color" neutral, yellows…) carry dark text; they get a hairline border
+    // so they don't melt into the screen background, and dark-on-light details.
+    val lightCard = acc.cardFg.luminance() < 0.5f
     Column(
         modifier = modifier
             .width(width)
@@ -65,6 +69,7 @@ fun AccountCard(
             .alpha(alphaVal)
             .clip(RoundedCornerShape(24.dp))
             .then(bgModifier)
+            .then(if (lightCard) Modifier.border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(24.dp)) else Modifier)
             // A ripple sweeping across the card while it's simultaneously sliding into the
             // center (the tap-to-navigate case, isActive == false at tap time) reads as a messy
             // double effect once it arrives. Only the already-centered card — where a tap just
@@ -83,8 +88,8 @@ fun AccountCard(
             }
             Box(
                 Modifier.size(30.dp).clip(CircleShape).then(
-                    if (acc.iconBg == Color.Transparent) Modifier
-                        .background(FiniaColors.SurfaceNeutral)
+                    if (lightCard) Modifier
+                        .background(Color.White)
                         .border(1.dp, FiniaColors.BorderSubtle, CircleShape)
                     else Modifier.background(Color.White.copy(alpha = 0.18f)),
                 ),
@@ -98,7 +103,8 @@ fun AccountCard(
         Box(Modifier.weight(1f))
         if (acc.isCredit) {
             Box(
-                Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.2f)),
+                Modifier.fillMaxWidth().height(9.dp).clip(RoundedCornerShape(5.dp))
+                    .background(if (lightCard) acc.cardFg.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.2f)),
             ) {
                 Box(
                     Modifier.fillMaxWidth(view.pct / 100f).height(9.dp).clip(RoundedCornerShape(5.dp)).background(view.pctColor),

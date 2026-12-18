@@ -43,6 +43,9 @@ object FiniaColors {
     val SavingsCardFg = Color(0xFFEEF1FA)
     val DebitCardBg = Color(0xFF3D3A33)
     val DebitCardFg = Color(0xFFF7F4EC)
+    // "Sin color" account card: soft neutral gray with dark text (no brand tint).
+    val NeutralCardBg = Color(0xFFF1F0EC)
+    val NeutralCardFg = Color(0xFF1A1C19)
     val GoldCardGradientStart = Color(0xFFE8C874)
     val GoldCardGradientEnd = Color(0xFF9C7326)
     val GoldCardFg = Color(0xFF3A2A08)

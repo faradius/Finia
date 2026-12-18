@@ -367,7 +367,7 @@ class FiniaViewModel @Inject constructor(
     fun setNewAccountTipo(tipo: AccountType) = _state.update { s ->
         val currentIsDefault = s.newAccountEmoji == "🏦" ||
             s.newAccountEmoji in listOf("💵", "🐷", "💳", "🪙")
-        // The icon color starts as "Sin color" and stays whatever the user picked across tabs.
+        // The card color starts as "Sin color" and stays whatever the user picked across tabs.
         s.copy(
             newAccountTipo = tipo,
             newAccountEmoji = if (currentIsDefault) com.devmastercrack.finia.presentation.finia.model.defaultEmojiFor(tipo) else s.newAccountEmoji,
@@ -395,14 +395,13 @@ class FiniaViewModel @Inject constructor(
         val isDebit = s.newAccountTipo == AccountType.DEBIT
         if ((isCredit || isDebit) && s.newAccountBanco.isBlank()) return
         if (isCredit && num(s.newAccountUsado) > num(s.newAccountCapacidad)) return
-        val noIconColor = s.newAccountColor == Color.Transparent
-        val cardColor = if (noIconColor) {
-            com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor(s.newAccountTipo)
-        } else s.newAccountColor
+        // The picked color paints the whole card; "Sin color" (transparent) saves the neutral card.
+        val picked = s.newAccountColor
         val newAcc = Account(
             id = "", nombre = name, tipo = s.newAccountTipo, emoji = s.newAccountEmoji,
-            iconBg = if (noIconColor) Color.Transparent else com.devmastercrack.finia.core.theme.FiniaColors.PastelBlue,
-            cardBg = CardBackground.Solid(cardColor), cardFg = com.devmastercrack.finia.core.theme.FiniaColors.DebitCardFg,
+            iconBg = picked,
+            cardBg = CardBackground.Solid(com.devmastercrack.finia.presentation.finia.model.accountCardBgFor(picked)),
+            cardFg = com.devmastercrack.finia.presentation.finia.model.accountCardFgFor(picked),
             digitos = if (isCredit || isDebit) s.newAccountDigitos.ifBlank { "0000" } else null,
             network = if (isCredit || isDebit) s.newAccountNetwork else null,
             banco = if (isCredit || isDebit) s.newAccountBanco else null,
