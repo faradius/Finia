@@ -78,7 +78,7 @@ fun DeleteAccountDialog(
         1 -> "${account.nombre} y su movimiento se borrarán."
         else -> "${account.nombre} y sus $movimientos movimientos se borrarán."
     }
-    Dialog(onDismissRequest = { close(onDismiss) }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    ScrimDialog(onDismissRequest = { close(onDismiss) }, progress = { enter.value }) {
         Column(
             Modifier
                 .padding(horizontal = 28.dp)
