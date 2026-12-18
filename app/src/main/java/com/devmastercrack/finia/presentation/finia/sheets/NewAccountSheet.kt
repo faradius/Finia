@@ -27,7 +27,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -206,11 +211,11 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) {
                             FieldLabel("Corte")
-                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Día", keyboardType = KeyboardType.Number)
+                            TextBox(state.newAccountCorte, vm::onNewAccountCorteChange, "Día", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
                         }
                         Column(Modifier.weight(1f)) {
                             FieldLabel("Pago")
-                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Día", keyboardType = KeyboardType.Number)
+                            TextBox(state.newAccountPago, vm::onNewAccountPagoChange, "Día", keyboardType = KeyboardType.Number, leadingIcon = Icons.Filled.Event)
                         }
                     }
                 } else {
@@ -275,30 +280,54 @@ private fun HelpText(text: String, color: Color = HelpColor) {
     Text(text, style = TextStyle(fontSize = 12.5.sp), color = color, modifier = Modifier.padding(top = 6.dp, start = 4.dp))
 }
 
-/** Rounded, outlined box shared by every field so they all look the same. */
+/**
+ * Simple rounded row shared by every field (like the rows of "Nuevo movimiento"):
+ * soft gray fill, optional icon on the left, border only when focused or wrong.
+ */
 @Composable
 private fun FieldShell(
     modifier: Modifier = Modifier,
     focused: Boolean = false,
     isError: Boolean = false,
+    leadingIcon: ImageVector? = null,
     onClick: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val borderColor = when {
         isError -> FiniaColors.Danger
         focused -> SheetGreen
-        else -> FieldBorder
+        else -> Color.Transparent
     }
     Row(
         modifier
             .fillMaxWidth()
             .heightIn(min = 54.dp)
             .clip(RoundedCornerShape(16.dp))
-            .border(if (focused || isError) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .background(FiniaColors.SurfaceNeutral)
+            .border(1.5.dp, borderColor, RoundedCornerShape(16.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp),
+            .padding(start = if (leadingIcon != null) 14.dp else 16.dp, end = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        content = content,
+    ) {
+        if (leadingIcon != null) {
+            Icon(
+                leadingIcon,
+                contentDescription = null,
+                tint = if (focused) SheetGreen else HelpColor,
+                modifier = Modifier.padding(end = 12.dp).size(22.dp),
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+private fun RowArrow(open: Boolean = false) {
+    Icon(
+        if (open) Icons.Filled.KeyboardArrowDown else Icons.Filled.ChevronRight,
+        contentDescription = null,
+        tint = HintColor,
+        modifier = Modifier.size(22.dp),
     )
 }
 
@@ -311,6 +340,7 @@ private fun TextBox(
     capitalization: KeyboardCapitalization = KeyboardCapitalization.Words,
     isError: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    leadingIcon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -327,7 +357,7 @@ private fun TextBox(
         ),
         modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         decorationBox = { inner ->
-            FieldShell(focused = focused, isError = isError) {
+            FieldShell(focused = focused, isError = isError, leadingIcon = leadingIcon) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (value.isEmpty()) Text(placeholder, style = FieldText, color = HintColor)
                     inner()
@@ -347,6 +377,7 @@ private fun AmountBox(value: String, onChange: (String) -> Unit, isError: Boolea
         keyboardType = KeyboardType.Decimal,
         isError = isError,
         visualTransformation = CurrencyVisualTransformation,
+        leadingIcon = Icons.Filled.Payments,
         trailing = { Text("MXN", style = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = SheetGreen) },
     )
 }
@@ -362,6 +393,7 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
             value = banco,
             onChange = onChange,
             placeholder = "Nombre del banco",
+            leadingIcon = Icons.Filled.AccountBalance,
             trailing = {
                 Text(
                     "Lista",
@@ -379,18 +411,14 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
     }
 
     Box {
-        FieldShell(focused = expanded, onClick = { expanded = true }) {
+        FieldShell(focused = expanded, leadingIcon = Icons.Filled.AccountBalance, onClick = { expanded = true }) {
             Text(
                 banco.ifBlank { "Elige banco" },
                 style = FieldText,
                 color = if (banco.isBlank()) HintColor else FiniaColors.TextPrimary,
                 modifier = Modifier.weight(1f),
             )
-            Icon(
-                if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = SheetGreen,
-            )
+            RowArrow(open = expanded)
         }
         DropdownMenu(
             expanded = expanded,
@@ -444,7 +472,10 @@ private fun NetworkPicker(selected: CardNetwork, onSelect: (CardNetwork) -> Unit
                 }
             }
         } else {
-            SelectChip(networkLabel(selected), selected = true, trailingArrow = true) { open = true }
+            FieldShell(leadingIcon = Icons.Filled.CreditCard, onClick = { open = true }) {
+                Text(networkLabel(selected), style = FieldText, modifier = Modifier.weight(1f))
+                RowArrow()
+            }
         }
     }
 }
