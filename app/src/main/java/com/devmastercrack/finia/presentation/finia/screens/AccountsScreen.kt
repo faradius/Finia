@@ -50,6 +50,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -163,16 +167,20 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // for taps, and the only thing driving it at all for swipes).
     var visualActiveIdx by remember { androidx.compose.runtime.mutableIntStateOf(state.activeAccountIdx) }
     LaunchedEffect(state.activeAccountIdx) { visualActiveIdx = state.activeAccountIdx }
-    // Delete mode: long-pressing a card makes it wiggle and shows a red "−" badge on its top-left
-    // corner (like the home-screen icon edit mode); the badge opens the confirmation dialog.
-    // Tapping the card, swiping to another one, changing the filter or Back leaves the mode.
-    var deleteModeId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Delete mode (whole carousel): long-pressing any card makes EVERY card wiggle and show a red
+    // "−" badge on its top-left corner (like the home-screen icon edit mode). You can keep swiping
+    // between cards while in the mode; each badge opens the confirmation sheet for its card.
+    // Tapping the centered card, tapping anywhere outside the cards, changing the filter, Back,
+    // or confirming/cancelling the sheet leaves the mode.
+    var deleteMode by remember { androidx.compose.runtime.mutableStateOf(false) }
     var confirmDeleteId by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    // Set by the cards' own pointer handlers (Initial pass, which reaches them after the screen
+    // root) so the root can tell a tap on a card from a tap outside the cards.
+    val touchedCard = remember { booleanArrayOf(false) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
-    LaunchedEffect(visualActiveIdx, filtered, state.accountTypeFilter) {
-        if (deleteModeId != null && filtered.getOrNull(visualActiveIdx)?.id != deleteModeId) deleteModeId = null
-    }
-    androidx.activity.compose.BackHandler(enabled = deleteModeId != null) { deleteModeId = null }
+    LaunchedEffect(state.accountTypeFilter) { deleteMode = false }
+    LaunchedEffect(filtered.isEmpty()) { if (filtered.isEmpty()) deleteMode = false }
+    androidx.activity.compose.BackHandler(enabled = deleteMode) { deleteMode = false }
     // This effect is keyed on `listState` alone (a stable instance) so it launches once and
     // keeps collecting the whole time the screen is alive — it must NOT read `state`/`filtered`
     // directly, because a running coroutine's closure keeps whatever value those had at launch
@@ -256,7 +264,26 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
     // Only the transaction list (in its own nested LazyColumn below, with weight(1f)) scrolls —
     // the account carousel, filters, and stat cards above it stay pinned instead of scrolling
     // away with everything sharing one LazyColumn.
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            // Leave delete mode on any tap (not a drag) that didn't start on a card. Observes
+            // without consuming, so whatever was tapped still gets its own click.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    touchedCard[0] = false
+                    var moved = false
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Final)
+                        val change = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (!change.pressed) break
+                    }
+                    if (deleteMode && !moved && !touchedCard[0]) deleteMode = false
+                }
+            },
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(top = 18.dp, start = 20.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -363,8 +390,8 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
             ) {
                 itemsIndexed(filtered, key = { _, a -> a.id }) { i, acc ->
                     val view = remember(acc, state.creditPrimaryView) { deriveAccountView(acc, state.creditPrimaryView) }
-                    val inDeleteMode = deleteModeId == acc.id
-                    val wiggle = if (inDeleteMode) {
+                    val inDeleteMode = deleteMode
+                    val wiggleRaw = if (inDeleteMode) {
                         val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wiggle")
                         t.animateFloat(
                             initialValue = -1.1f, targetValue = 1.1f, label = "wiggleAngle",
@@ -374,7 +401,18 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                             ),
                         ).value
                     } else 0f
-                    Box(Modifier.graphicsLayer { rotationZ = wiggle }) {
+                    // Neighbouring cards wiggle in opposite directions so the row doesn't sway as one block.
+                    val wiggle = if (i % 2 == 0) wiggleRaw else -wiggleRaw
+                    Box(
+                        Modifier
+                            .graphicsLayer { rotationZ = wiggle }
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                    touchedCard[0] = true
+                                }
+                            },
+                    ) {
                     AccountCard(
                         view = view,
                         isActive = i == visualActiveIdx,
@@ -383,7 +421,7 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                             visualActiveIdx = i
                             carouselScope.launch { centerOnAccount(i) }
-                            deleteModeId = acc.id
+                            deleteMode = true
                         },
                         // Tapping a card that isn't centered yet lights it up immediately
                         // (visualActiveIdx) and scrolls it into view — the same spring a manual
@@ -391,8 +429,8 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                         // scroll-settle effect to flip it active only once it already looks
                         // arrived. Only tapping the already-active card opens its detail sheet.
                         onClick = {
-                            if (deleteModeId != null) {
-                                deleteModeId = null
+                            if (deleteMode && i == visualActiveIdx) {
+                                deleteMode = false
                             } else if (i == visualActiveIdx) {
                                 vm.openAccountDetail(acc.id)
                             } else {
@@ -410,6 +448,12 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                         Box(
                             Modifier
                                 .size(38.dp)
+                                .pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                        touchedCard[0] = true
+                                    }
+                                }
                                 .clip(CircleShape)
                                 .clickable(onClickLabel = if (acc.isCredit) "Eliminar tarjeta" else "Eliminar cuenta") {
                                     confirmDeleteId = acc.id
@@ -444,12 +488,12 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                         movimientos = state.recentTx.count { it.cuentaId == acc.id },
                         onConfirm = {
                             confirmDeleteId = null
-                            deleteModeId = null
+                            deleteMode = false
                             vm.deleteAccount(acc.id)
                         },
                         onDismiss = {
                             confirmDeleteId = null
-                            deleteModeId = null
+                            deleteMode = false
                         },
                     )
                 }
