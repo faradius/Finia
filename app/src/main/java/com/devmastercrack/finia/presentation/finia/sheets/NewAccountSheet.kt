@@ -35,8 +35,6 @@ import androidx.compose.material.icons.filled.Payments
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
@@ -86,13 +84,6 @@ private val SheetSwatches = listOf(
     SheetGreen, Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
     Color(0xFF7B4FBF), Color(0xFF1A1C19),
 )
-
-/** Banks offered in the dropdown; "Otro banco" lets the user type any name. */
-private val SheetBanks = listOf(
-    "BBVA", "Santander", "Banorte", "Banamex", "HSBC", "Scotiabank", "Nu", "Mercado Pago",
-    "Inbursa", "Banco Azteca", "BanCoppel", "Hey Banco", "Stori", "Klar",
-)
-private const val OtherBank = "Otro banco…"
 
 private val SheetTabs = listOf(AccountType.CASH to "Efectivo", AccountType.DEBIT to "Débito", AccountType.CREDIT to "Crédito")
 
@@ -388,8 +379,25 @@ private fun AmountBox(label: String, value: String, onChange: (String) -> Unit, 
 @Composable
 private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    // Free text when the bank isn't in the list (or the user chose "Otro banco").
-    var custom by rememberSaveable { mutableStateOf(banco.isNotBlank() && banco !in SheetBanks) }
+    // Free text when the bank isn't in the list (or the user chose "Otro").
+    var custom by rememberSaveable { mutableStateOf(banco.isNotBlank() && mexicanBank(banco) == null) }
+
+    if (expanded) {
+        BankPickerSheet(
+            selected = banco,
+            onPick = {
+                expanded = false
+                custom = false
+                onChange(it.name)
+            },
+            onOther = { typed ->
+                expanded = false
+                custom = true
+                onChange(typed)
+            },
+            onDismiss = { expanded = false },
+        )
+    }
 
     if (custom) {
         TextBox(
@@ -413,42 +421,20 @@ private fun BankDropdown(banco: String, onChange: (String) -> Unit) {
         return
     }
 
-    Box {
-        FieldShell(focused = expanded, leadingIcon = Icons.Filled.AccountBalance, onClick = { expanded = true }) {
-            LabeledContent("Banco", filled = banco.isNotBlank(), focused = false) {
-                if (banco.isNotBlank()) Text(banco, style = FieldText, color = FiniaColors.TextPrimary)
-            }
-            RowArrow(open = expanded)
+    val chosen = mexicanBank(banco)
+    // The chosen bank's badge replaces the generic icon on the left.
+    FieldShell(
+        focused = expanded,
+        leadingIcon = if (chosen == null) Icons.Filled.AccountBalance else null,
+        onClick = { expanded = true },
+    ) {
+        if (chosen != null) {
+            Box(Modifier.padding(end = 12.dp)) { BankBadge(chosen, size = 28.dp) }
         }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            containerColor = Color.White,
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.heightIn(max = 320.dp),
-        ) {
-            (SheetBanks + OtherBank).forEach { b ->
-                val sel = b == banco
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            b,
-                            style = FieldText.copy(fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium),
-                            color = if (b == OtherBank || sel) SheetGreen else FiniaColors.TextPrimary,
-                        )
-                    },
-                    onClick = {
-                        expanded = false
-                        if (b == OtherBank) {
-                            custom = true
-                            onChange("")
-                        } else {
-                            onChange(b)
-                        }
-                    },
-                )
-            }
+        LabeledContent("Banco", filled = banco.isNotBlank(), focused = false) {
+            if (banco.isNotBlank()) Text(banco, style = FieldText, color = FiniaColors.TextPrimary)
         }
+        RowArrow()
     }
 }
 
