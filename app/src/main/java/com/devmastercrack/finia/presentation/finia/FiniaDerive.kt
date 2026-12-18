@@ -78,10 +78,12 @@ fun iOwe(debts: List<Debt>, settled: Set<Int>): Double =
 fun owedCount(debts: List<Debt>, settled: Set<Int>): Int =
     debts.count { it.direction == DebtDirection.OWED && it.id !in settled }
 
-fun netWorth(accounts: List<Account>, debts: List<Debt>, settled: Set<Int>): Double {
-    val accountsTotal = accounts.sumOf { if (it.isCredit) -(it.gastadoCorte ?: 0.0) else it.saldo }
-    return accountsTotal + owedToMe(debts, settled) - iOwe(debts, settled)
-}
+/**
+ * Real money held in the user's accounts (cash, debit, savings). Credit cards are excluded:
+ * their used amount is debt, not a negative balance, and is shown on the card itself.
+ */
+fun accountsBalance(accounts: List<Account>): Double =
+    accounts.filterNot { it.isCredit }.sumOf { it.saldo }
 
 fun totalIngresos(tx: List<Transaction>): Double = tx.filter { it.monto > 0 }.sumOf { it.monto }
 fun totalGastos(tx: List<Transaction>): Double = tx.filter { it.monto < 0 }.sumOf { -it.monto }
