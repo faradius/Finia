@@ -44,10 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
-import com.devmastercrack.finia.presentation.finia.model.newAccountAccentFor
-import com.devmastercrack.finia.presentation.finia.model.newAccountAccentSoftFor
+import com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,21 +75,17 @@ import com.devmastercrack.finia.presentation.finia.model.NewAccountEmojiOptions
 import com.devmastercrack.finia.presentation.finia.util.cleanAmountInput
 import com.devmastercrack.finia.presentation.finia.util.num
 
-/**
- * Accent of this whole sheet (tabs, buttons, chips): follows the selected tab
- * (cash green, debit amber, credit indigo) and fades between them.
- */
-private val LocalSheetAccent = staticCompositionLocalOf { FiniaColors.Accent to FiniaColors.AccentSoft }
-private val SheetGreen: Color @Composable get() = LocalSheetAccent.current.first
-private val GreenSoft: Color @Composable get() = LocalSheetAccent.current.second
-/** Same accent for sheets opened from this one (e.g. the bank picker). */
-internal val SheetAccent: Color @Composable get() = LocalSheetAccent.current.first
-internal val SheetAccentSoft: Color @Composable get() = LocalSheetAccent.current.second
+/** Finia's green (tabs, amount, buttons, chips) — the accent of this whole sheet on every tab. */
+private val SheetGreen = FiniaColors.Accent
+private val GreenSoft = FiniaColors.AccentSoft
+/** Same accent for sheets opened from this one (e.g. the bank and network pickers). */
+internal val SheetAccent = FiniaColors.Accent
+internal val SheetAccentSoft = FiniaColors.AccentSoft
 private val FieldBorder = FiniaColors.BorderSubtle
 private val HintColor = Color(0xFF9A9C96)
 private val HelpColor = Color(0xFF7C7F78)
 
-/** Colors offered for the account's icon circle; the tab's accent is prepended (default). */
+/** Colors offered for the account's icon circle; the type's default color is prepended. */
 private val SheetSwatches = listOf(
     Color(0xFFE76F51), Color(0xFFF4A261), Color(0xFF2F6690),
     Color(0xFF7B4FBF), Color(0xFF1A1C19),
@@ -130,10 +123,7 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
     val bancoFalta = hasBank && state.newAccountBanco.isBlank()
     val disabled = resolvedName.isEmpty() || bancoFalta || nombreRepetido || usadoOver
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val accent by animateColorAsState(newAccountAccentFor(tipo), tween(350), label = "sheetAccent")
-    val accentSoft by animateColorAsState(newAccountAccentSoftFor(tipo), tween(350), label = "sheetAccentSoft")
 
-    CompositionLocalProvider(LocalSheetAccent provides (accent to accentSoft)) {
     ModalBottomSheet(
         onDismissRequest = vm::closeNewAccountSheet,
         sheetState = sheetState,
@@ -254,7 +244,6 @@ fun NewAccountSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier 
                 }
             }
         }
-    }
     }
 }
 
@@ -528,7 +517,7 @@ private fun ColorIconPicker(state: FiniaUiState, vm: FiniaViewModel, modifier: M
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            (listOf(newAccountAccentFor(state.newAccountTipo)) + SheetSwatches).forEach { c ->
+            (listOf(newAccountIconColorFor(state.newAccountTipo)) + SheetSwatches).distinct().forEach { c ->
                 val sel = c == state.newAccountColor
                 Box(
                     Modifier.size(38.dp).clip(CircleShape)
