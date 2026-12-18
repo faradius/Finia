@@ -292,6 +292,23 @@ class FiniaViewModel @Inject constructor(
         _state.update { it.copy(accountEditMode = false, accountEmojiPickerOpen = false, tipoPickerOpen = false) }
     }
 
+    /** Borra la cuenta abierta y sus movimientos, cierra la hoja y vuelve a Mis cuentas. */
+    fun deleteOpenAccount() {
+        val s = _state.value
+        val acc = s.accounts.find { it.id == s.accountConfigOpen } ?: return
+        val txIds = s.recentTx.filter { it.cuentaId == acc.id }.map { it.id }
+        save { uid -> deleteAccount(uid, acc.id, txIds) }
+        _state.update {
+            it.copy(
+                accountConfigOpen = null, accountEditMode = false,
+                accountEmojiPickerOpen = false, tipoPickerOpen = false,
+                activeAccountIdx = 0, homeCategoryFilter = "Todo",
+                screen = FiniaScreen.ACCOUNTS,
+                snackbar = "Cuenta «${acc.nombre}» eliminada",
+            )
+        }
+    }
+
     fun onReajusteChange(value: String) = _state.update { it.copy(accountReajusteValue = value) }
     fun onDenomSliderChange(value: Double) = _state.update { it.copy(accountConfigDenomValue = value) }
     fun onAccountConfigNameChange(value: String) = _state.update { it.copy(accountConfigName = value) }

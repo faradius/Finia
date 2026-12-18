@@ -77,6 +77,17 @@ class FinanceRepository @Inject constructor(private val db: FirebaseFirestore) {
     fun updateAccount(uid: String, account: Account) =
         accounts(uid).document(account.id).set(account.toCampos(), SetOptions.merge()).avisarSiFalla()
 
+    /** Borra la cuenta junto con sus movimientos en un mismo lote (no queda a medias). */
+    fun deleteAccount(uid: String, id: String, txIds: List<String>) {
+        txIds.chunked(450).forEachIndexed { i, ids ->
+            val lote = db.batch()
+            ids.forEach { lote.delete(transactions(uid).document(it)) }
+            if (i == 0) lote.delete(accounts(uid).document(id))
+            lote.commit().avisarSiFalla()
+        }
+        if (txIds.isEmpty()) accounts(uid).document(id).delete().avisarSiFalla()
+    }
+
     /** Todos en un mismo lote: una transferencia nunca queda guardada a medias. */
     fun addTransactions(uid: String, nuevas: List<Transaction>) {
         val ahora = System.currentTimeMillis()

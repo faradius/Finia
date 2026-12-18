@@ -26,8 +26,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -311,6 +315,55 @@ fun AccountDetailSheet(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifi
                     StatPill(Modifier.weight(1f), FiniaColors.DangerSoft, gastosCount.toString(), "Gastos", FiniaColors.Danger)
                     StatPill(Modifier.weight(1f), FiniaColors.AccentSoft, ingresosCount.toString(), if (acc.isCredit) "Ingresos" else "Abonos", FiniaColors.Accent)
                     StatPill(Modifier.weight(1f), FiniaColors.SegmentedTrack, transferCount.toString(), "Transf.", Color(0xFF5F6359))
+                }
+
+                if (state.accountEditMode) {
+                    var confirmDelete by remember(acc.id) { mutableStateOf(false) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 18.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { confirmDelete = true }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, tint = FiniaColors.Accent, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (acc.isCredit) "Eliminar tarjeta" else "Eliminar cuenta",
+                            style = FiniaText.LabelSmall.copy(fontSize = 13.sp), color = FiniaColors.Accent,
+                        )
+                    }
+                    if (confirmDelete) {
+                        val cuantos = detailTx.size
+                        val cosa = if (acc.isCredit) "la tarjeta" else "la cuenta"
+                        val movs = when (cuantos) {
+                            0 -> "No tiene movimientos registrados."
+                            1 -> "También se borrará su único movimiento."
+                            else -> "También se borrarán sus $cuantos movimientos."
+                        }
+                        AlertDialog(
+                            onDismissRequest = { confirmDelete = false },
+                            containerColor = FiniaColors.ScreenBg,
+                            title = { Text("¿Eliminar ${acc.nombre}?", style = FiniaText.SheetTitle, color = FiniaColors.TextPrimary) },
+                            text = {
+                                Text(
+                                    "Se borrará $cosa de Mis cuentas. $movs Esto no se puede deshacer.",
+                                    fontSize = 14.sp, color = FiniaColors.TextMuted,
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(onClick = { confirmDelete = false; vm.deleteOpenAccount() }) {
+                                    Text("Eliminar", color = FiniaColors.Accent, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { confirmDelete = false }) { Text("Cancelar", color = FiniaColors.TextSecondary) }
+                            },
+                        )
+                    }
                 }
 
                 if (acc.isCredit && !state.accountEditMode) {
