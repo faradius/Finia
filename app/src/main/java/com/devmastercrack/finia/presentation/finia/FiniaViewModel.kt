@@ -354,7 +354,7 @@ class FiniaViewModel @Inject constructor(
             newAccountOpen = true, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountEmojiPickerOpen = false, newAccountCapacidad = "", newAccountUsado = "",
             newAccountCorte = "", newAccountPago = "", newAccountNetwork = CardNetwork.VISA,
-            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = Color.Transparent, newAccountBanco = "", newAccountDigitos = "",
         )
     }
     fun closeNewAccountSheet() = _state.update { it.copy(newAccountOpen = false) }
@@ -367,13 +367,10 @@ class FiniaViewModel @Inject constructor(
     fun setNewAccountTipo(tipo: AccountType) = _state.update { s ->
         val currentIsDefault = s.newAccountEmoji == "🏦" ||
             s.newAccountEmoji in listOf("💵", "🐷", "💳", "🪙")
-        // The icon color follows the tab's accent unless the user picked another one.
-        val colorIsDefault = s.newAccountColor ==
-            com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor(s.newAccountTipo)
+        // The icon color starts as "Sin color" and stays whatever the user picked across tabs.
         s.copy(
             newAccountTipo = tipo,
             newAccountEmoji = if (currentIsDefault) com.devmastercrack.finia.presentation.finia.model.defaultEmojiFor(tipo) else s.newAccountEmoji,
-            newAccountColor = if (colorIsDefault) com.devmastercrack.finia.presentation.finia.model.newAccountIconColorFor(tipo) else s.newAccountColor,
         )
     }
     fun toggleNewAccountEmojiPicker() = _state.update { it.copy(newAccountEmojiPickerOpen = !it.newAccountEmojiPickerOpen) }
@@ -422,7 +419,7 @@ class FiniaViewModel @Inject constructor(
         _state.value = s.copy(
             newAccountOpen = false, newAccountName = "", newAccountTipo = AccountType.CASH, newAccountSaldo = "",
             newAccountEmoji = "🏦", newAccountCapacidad = "", newAccountUsado = "", newAccountCorte = "", newAccountPago = "",
-            newAccountColor = com.devmastercrack.finia.core.theme.FiniaColors.Accent, newAccountBanco = "", newAccountDigitos = "",
+            newAccountColor = Color.Transparent, newAccountBanco = "", newAccountDigitos = "",
         )
     }
 

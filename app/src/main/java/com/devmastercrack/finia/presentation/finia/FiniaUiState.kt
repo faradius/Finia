@@ -139,7 +139,7 @@ data class FiniaUiState(
     val newAccountCorte: String = "",
     val newAccountPago: String = "",
     val newAccountNetwork: CardNetwork = CardNetwork.VISA,
-    val newAccountColor: Color = FiniaColors.Accent,
+    val newAccountColor: Color = Color.Transparent,
     val newAccountBanco: String = "",
     val newAccountDigitos: String = "",
 
