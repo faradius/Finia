@@ -1,5 +1,6 @@
 package com.devmastercrack.finia.presentation.finia.screens
 
+import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.background
@@ -258,7 +259,14 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
         // zeros for nothing, so the whole screen collapses to a single centered call to action.
         // Once the first account exists, everything below comes back as usual.
         if (state.accounts.isEmpty()) {
-            EmptyAccountsState(onAddAccount = vm::openNewAccountSheet, modifier = Modifier.weight(1f))
+            FiniaEmptyCard(
+                icon = androidx.compose.material.icons.Icons.Outlined.AccountBalanceWallet,
+                title = "Agrega tu primera cuenta",
+                body = "Registra tu efectivo, débito o tarjeta de crédito para empezar a llevar tus movimientos.",
+                buttonLabel = "Agregar cuenta",
+                onClick = vm::openNewAccountSheet,
+                modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
+            )
             return@Column
         }
         if (state.acctSearchOpen) {
@@ -497,61 +505,6 @@ fun AccountsScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier =
                     }
                 }
                 item { Box(Modifier.size(1.dp, 100.dp)) }
-            }
-        }
-    }
-}
-
-/**
- * Shown in place of the whole "Mis cuentas" body while the user has no accounts yet: one
- * full-width card, centered vertically, with the Finia wallet mark, a short title, a support line
- * and the primary "Agregar cuenta" button that opens the Nueva cuenta sheet.
- */
-@Composable
-private fun EmptyAccountsState(onAddAccount: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(FiniaColors.White)
-                .border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(24.dp))
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.size(64.dp).clip(CircleShape).background(FiniaColors.AccentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    androidx.compose.material.icons.Icons.Outlined.AccountBalanceWallet,
-                    contentDescription = null, tint = FiniaColors.Accent, modifier = Modifier.size(30.dp),
-                )
-            }
-            Text(
-                "Agrega tu primera cuenta", style = FiniaText.ScreenTitle.copy(fontSize = 19.sp),
-                color = FiniaColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(top = 18.dp),
-            )
-            Text(
-                "Registra tu efectivo, débito o tarjeta de crédito para empezar a llevar tus movimientos.",
-                style = FiniaText.Secondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = FiniaColors.TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            androidx.compose.material3.Button(
-                onClick = onAddAccount,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = FiniaColors.Accent, contentColor = Color.White,
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp).height(50.dp),
-            ) {
-                Icon(androidx.compose.material.icons.Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text("Agregar cuenta", style = FiniaText.Button, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

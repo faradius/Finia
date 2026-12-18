@@ -47,6 +47,7 @@ import com.devmastercrack.finia.core.theme.FiniaText
 import com.devmastercrack.finia.presentation.finia.FiniaUiState
 import com.devmastercrack.finia.presentation.finia.FiniaViewModel
 import com.devmastercrack.finia.presentation.finia.components.CircleIconButton
+import com.devmastercrack.finia.presentation.finia.components.FiniaEmptyCard
 import com.devmastercrack.finia.presentation.finia.components.FlowFilterCard
 import com.devmastercrack.finia.presentation.finia.components.RowIconCircle
 import com.devmastercrack.finia.presentation.finia.components.TransactionRow
@@ -177,7 +178,7 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
         // Nothing to summarize yet: balance, cards, alerts and lists would all be zeros, so the
         // body collapses to a single centered call to action (same as the empty "Mis cuentas").
         if (!hasAccounts) {
-            HomeEmptyCard(
+            FiniaEmptyCard(
                 icon = Icons.Outlined.AccountBalanceWallet,
                 title = "Empieza agregando tu primera cuenta",
                 body = "Registra tu efectivo, débito o tarjeta de crédito y aquí verás tu saldo, ingresos y gastos del mes.",
@@ -344,7 +345,7 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             }
             if (!hasAnyTx) {
                 item {
-                    HomeEmptyCard(
+                    FiniaEmptyCard(
                         icon = Icons.Outlined.ReceiptLong,
                         title = "Aún no tienes movimientos",
                         body = "Registra tu primer gasto o ingreso para ver tu resumen del mes.",
@@ -409,64 +410,6 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                 }
             }
             item { Box(Modifier.size(1.dp, 100.dp)) }
-        }
-    }
-}
-
-/**
- * Empty-state card for Inicio: full width, Finia-pink icon circle, short title, one support line
- * and a primary button. [compact] is the smaller in-list variant (no movements yet); the default
- * centers itself vertically in the available space (no accounts yet).
- */
-@Composable
-private fun HomeEmptyCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    title: String,
-    body: String,
-    buttonLabel: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(FiniaColors.White)
-                .border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(24.dp))
-                .padding(horizontal = 24.dp, vertical = if (compact) 24.dp else 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val circle = if (compact) 52.dp else 64.dp
-            Box(
-                Modifier.size(circle).clip(CircleShape).background(FiniaColors.AccentSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = FiniaColors.Accent, modifier = Modifier.size(circle * 0.47f))
-            }
-            Text(
-                title, style = FiniaText.ScreenTitle.copy(fontSize = if (compact) 17.sp else 19.sp),
-                color = FiniaColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(top = if (compact) 14.dp else 18.dp),
-            )
-            Text(
-                body,
-                style = FiniaText.Secondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
-                color = FiniaColors.TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-            androidx.compose.material3.Button(
-                onClick = onClick,
-                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                    containerColor = FiniaColors.Accent, contentColor = Color.White,
-                ),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 24.dp).height(50.dp),
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                Text(buttonLabel, style = FiniaText.Button, modifier = Modifier.padding(start = 8.dp))
-            }
         }
     }
 }
