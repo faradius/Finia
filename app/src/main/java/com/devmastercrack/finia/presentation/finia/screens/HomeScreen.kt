@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,7 +19,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -88,6 +92,10 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
     val recurringTotal = remember(state.recurring) { state.recurring.sumOf { it.monto } }
     val unreadCount = state.notifItems.count { it.unread }
     val accountsById = remember(state.accounts) { state.accounts.associateBy { it.id } }
+    val hasAccounts = state.accounts.isNotEmpty()
+    // No movements ever recorded (not just this month): the Ingresos/Gastos cards would only
+    // show $0, so they hide and the list shows a call to action instead.
+    val hasAnyTx = state.recentTx.isNotEmpty()
 
     // Header/saldo/stat-cards/alerts stay pinned; only "Próximos pagos fijos" +
     // "Movimientos recientes" (and their rows) scroll, in their own nested LazyColumn — same
@@ -117,7 +125,8 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                     }
                 }
             }
-            Row(
+            // No month to browse while there are no accounts yet.
+            if (hasAccounts) Row(
                 Modifier.align(Alignment.Center),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -165,6 +174,20 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             }
         }
 
+        // Nothing to summarize yet: balance, cards, alerts and lists would all be zeros, so the
+        // body collapses to a single centered call to action (same as the empty "Mis cuentas").
+        if (!hasAccounts) {
+            HomeEmptyCard(
+                icon = Icons.Outlined.AccountBalanceWallet,
+                title = "Empieza agregando tu primera cuenta",
+                body = "Registra tu efectivo, débito o tarjeta de crédito y aquí verás tu saldo, ingresos y gastos del mes.",
+                buttonLabel = "Agregar cuenta",
+                onClick = vm::openNewAccountSheet,
+                modifier = Modifier.weight(1f).padding(start = 20.dp, end = 20.dp, bottom = 96.dp),
+            )
+            return@Column
+        }
+
         Column(
             Modifier.fillMaxWidth().padding(top = 22.dp, start = 20.dp, end = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -186,7 +209,7 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
             )
         }
 
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp, start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (hasAnyTx) Row(Modifier.fillMaxWidth().padding(top = 18.dp, start = 20.dp, end = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             FlowFilterCard(
                 Modifier.weight(1f), "Ingresos", ingresos, Icons.Filled.ArrowUpward, FiniaColors.Accent,
                 active = state.homeScreenFlowFilter == TxFlow.INGRESO,
@@ -319,7 +342,19 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                         .padding(top = 20.dp, bottom = 8.dp, start = 20.dp, end = 20.dp),
                 )
             }
-            if (filteredRecentTx.isEmpty()) {
+            if (!hasAnyTx) {
+                item {
+                    HomeEmptyCard(
+                        icon = Icons.Outlined.ReceiptLong,
+                        title = "Aún no tienes movimientos",
+                        body = "Registra tu primer gasto o ingreso para ver tu resumen del mes.",
+                        buttonLabel = "Agregar movimiento",
+                        onClick = vm::openAdd,
+                        compact = true,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp),
+                    )
+                }
+            } else if (filteredRecentTx.isEmpty()) {
                 item {
                     Text(
                         "Sin movimientos este mes", style = FiniaText.Secondary.copy(fontSize = 13.sp), color = FiniaColors.TextSecondary,
@@ -374,6 +409,64 @@ fun HomeScreen(state: FiniaUiState, vm: FiniaViewModel, modifier: Modifier = Mod
                 }
             }
             item { Box(Modifier.size(1.dp, 100.dp)) }
+        }
+    }
+}
+
+/**
+ * Empty-state card for Inicio: full width, Finia-pink icon circle, short title, one support line
+ * and a primary button. [compact] is the smaller in-list variant (no movements yet); the default
+ * centers itself vertically in the available space (no accounts yet).
+ */
+@Composable
+private fun HomeEmptyCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String,
+    buttonLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(FiniaColors.White)
+                .border(1.dp, FiniaColors.BorderSubtle, RoundedCornerShape(24.dp))
+                .padding(horizontal = 24.dp, vertical = if (compact) 24.dp else 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val circle = if (compact) 52.dp else 64.dp
+            Box(
+                Modifier.size(circle).clip(CircleShape).background(FiniaColors.AccentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = FiniaColors.Accent, modifier = Modifier.size(circle * 0.47f))
+            }
+            Text(
+                title, style = FiniaText.ScreenTitle.copy(fontSize = if (compact) 17.sp else 19.sp),
+                color = FiniaColors.TextPrimary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = if (compact) 14.dp else 18.dp),
+            )
+            Text(
+                body,
+                style = FiniaText.Secondary.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = FiniaColors.TextSecondary, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            androidx.compose.material3.Button(
+                onClick = onClick,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = FiniaColors.Accent, contentColor = Color.White,
+                ),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = if (compact) 18.dp else 24.dp).height(50.dp),
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                Text(buttonLabel, style = FiniaText.Button, modifier = Modifier.padding(start = 8.dp))
+            }
         }
     }
 }
