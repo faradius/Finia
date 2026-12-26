@@ -66,6 +66,12 @@ class FinanceRepository @Inject constructor(private val db: FirebaseFirestore) {
             if (error != null) {
                 close(error)
             } else if (doc != null) {
+                // Marca el documento del usuario con la versión del esquema (una sola vez, ya
+                // confirmado por el servidor) para saber con qué forma se guardaron sus datos. Sin
+                // aviso si falla (p. ej. reglas aún sin publicar): no es un cambio del usuario.
+                if (!doc.metadata.isFromCache && doc.getLong("esquema") != ESQUEMA_VERSION.toLong()) {
+                    userDoc(uid).set(mapOf("esquema" to ESQUEMA_VERSION), SetOptions.merge())
+                }
                 @Suppress("UNCHECKED_CAST")
                 val campos = doc.get("notificaciones") as? Campos ?: emptyMap()
                 trySend(campos.toNotifPrefs())

@@ -2,10 +2,9 @@ package com.devmastercrack.finia.data.auth
 
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.userProfileChangeRequest
+import com.google.firebase.auth.GoogleAuthProvider
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +12,11 @@ import kotlinx.coroutines.tasks.await
 
 data class AuthUser(val uid: String, val nombre: String, val email: String)
 
+/**
+ * La única forma de entrar es con Google. El uid de Firebase que se obtiene es siempre el mismo
+ * para la misma cuenta de Google, así que los datos de `users/{uid}` lo siguen a cualquier
+ * celular, reinstalación o ambiente (dev, qa y producción comparten proyecto).
+ */
 @Singleton
 class AuthRepository @Inject constructor(private val auth: FirebaseAuth) {
 
@@ -25,26 +29,9 @@ class AuthRepository @Inject constructor(private val auth: FirebaseAuth) {
         auth.addAuthStateListener { _user.value = it.currentUser?.toAuthUser() }
     }
 
-    suspend fun signIn(email: String, password: String) {
-        auth.signInWithEmailAndPassword(email, password).await()
-    }
-
-    suspend fun signUp(nombre: String, email: String, password: String) {
-        val user = auth.createUserWithEmailAndPassword(email, password).await().user ?: return
-        // La cuenta ya existe en este punto: si falla guardar el nombre no se trata como un
-        // registro fallido, solo se muestra el correo en su lugar.
-        try {
-            user.updateProfile(userProfileChangeRequest { displayName = nombre }).await()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-        }
-        // El listener de sesión se dispara antes de que exista el nombre; se vuelve a publicar.
-        _user.value = auth.currentUser?.toAuthUser()
-    }
-
-    suspend fun sendPasswordReset(email: String) {
-        auth.sendPasswordResetEmail(email).await()
+    /** Entra (o crea la cuenta la primera vez) con el token de Google que dio Credential Manager. */
+    suspend fun signInWithGoogle(idToken: String) {
+        auth.signInWithCredential(GoogleAuthProvider.getCredential(idToken, null)).await()
     }
 
     fun signOut() = auth.signOut()

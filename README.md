@@ -43,10 +43,23 @@ Proyecto de Firebase: `finia-db203`. `app/google-services.json` trae las tres ap
 
 ## Sesión y datos del usuario
 
-- Inicio de sesión con correo y contraseña (Firebase Auth). Sin sesión solo se ve la pantalla de acceso (`SessionGate`).
-- Los datos viven en Firestore bajo `users/{uid}`: `accounts`, `transactions`, `categories` y las preferencias de avisos en el propio documento. Funciona sin conexión y sincroniza al recuperarla.
-- `firestore.rules` solo deja a cada usuario leer y escribir lo suyo. No se publican solas: `firebase deploy --only firestore:rules --project finia-db203` (con la cuenta que tiene acceso al proyecto).
-- dev, qa y producción comparten el mismo proyecto de Firebase, así que también comparten usuarios y datos.
+- Registro e inicio de sesión **solo con Google** (Firebase Auth + Credential Manager). No hay correo/contraseña. Sin sesión solo se ve la pantalla de acceso (`SessionGate`).
+- Los datos viven en Firestore bajo `users/{uid}`: `accounts` (incluye tarjetas, saldos, límites, corte y pago), `transactions` (ingresos, gastos y transferencias), `categories` y las preferencias de avisos en el propio documento. El `uid` es el mismo para la misma cuenta de Google en cualquier teléfono o reinstalación.
+- Caché persistente de Firestore sin tope (`FirebaseModule`): funciona sin conexión, los cambios pendientes sobreviven a cerrar o actualizar la app y se suben al volver la conexión.
+- Solo se queda en el teléfono el registro automático (`CaptureStore`): interruptores de lectura de avisos/SMS y detecciones aún sin revisar. Al aceptarlas se vuelven movimientos y se guardan en Firestore.
+- `firestore.rules` solo deja a cada usuario leer y escribir lo suyo y no deja borrar el documento del usuario. No se publican solas: `firebase deploy --only firestore:rules --project finia-db203` (con la cuenta que tiene acceso al proyecto).
+
+### Dónde quedan los datos y cómo no perderlos
+
+- **dev, qa y producción usan el mismo proyecto de Firebase (`finia-db203`) y la misma base `(default)`**: entrando con la misma cuenta de Google, Finia DEV, Finia QA y Finia ven y modifican los mismos datos reales. Probar algo destructivo en DEV afecta los datos reales; para eso usar los emuladores (abajo).
+- Actualizar o reinstalar la app no borra nada: los datos están en la nube, no en el teléfono.
+- **Versión del esquema**: cada documento lleva `esquema` (`ESQUEMA_VERSION` en `FinanceMappers.kt`) y el documento del usuario la última con la que entró. Agregar campos: opcionales al leer, sin subir versión. Renombrar/cambiar tipo o significado: subir la versión y seguir leyendo la forma anterior; nunca borrar campos viejos sin copiarlos antes.
+- Respaldo recomendado: activar en Firebase Console > Firestore > *Disaster recovery* los respaldos programados (diarios) y/o la recuperación a un punto en el tiempo (PITR, 7 días).
+
+### Acceso con Google: configuración
+
+- Huellas SHA-1 registradas en Firebase: llave debug local y llave de pruebas (`finia-tester.jks`) en las apps `.dev` y `.qa`; llave de release (`finia-release.jks`) y debug en la de producción. Si se publica en Google Play con *Play App Signing*, agregar también la SHA-1 de la llave de firma de Play.
+- Google tiene que estar activado en Firebase Console > Authentication > Sign-in method. Después, regenerar `app/google-services.json` (trae el cliente web `default_web_client_id`) y subirlo: `node scripts/actualizar-google-services.mjs --account <cuenta con acceso>`. Sin ese cliente la pantalla de acceso avisa que Google aún no está activado.
 
 Para probar sin tocar el proyecto real (requiere Java 21 y el emulador de Android):
 
