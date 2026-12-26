@@ -18,6 +18,18 @@ import com.devmastercrack.finia.presentation.finia.model.solidOrFallback
 
 typealias Campos = Map<String, Any?>
 
+/**
+ * Versión de la forma de los documentos. Cada documento guardado la lleva en el campo `esquema`
+ * (los anteriores a ella no lo tienen y cuentan como versión 0, que se lee igual).
+ *
+ * Reglas para no perder datos reales al cambiar la app:
+ * - Agregar un campo nuevo: opcional al leer (valor por defecto); no hace falta subir la versión.
+ * - Renombrar, cambiar el tipo o el significado de un campo: subir la versión y seguir leyendo la
+ *   forma anterior en el `toXxx()` correspondiente (según `esquema`). Nunca borrar campos viejos
+ *   desde la app sin haberlos copiado antes a la forma nueva.
+ */
+const val ESQUEMA_VERSION = 1
+
 private fun Campos.texto(campo: String): String? = this[campo] as? String
 private fun Campos.numero(campo: String): Double? = (this[campo] as? Number)?.toDouble()
 private fun Campos.color(campo: String): Color? = (this[campo] as? Number)?.let { Color(it.toInt()) }
@@ -43,6 +55,7 @@ fun Account.toCampos(): Campos = mapOf(
     "gastadoCorte" to gastadoCorte,
     "corte" to corte,
     "pago" to pago,
+    "esquema" to ESQUEMA_VERSION,
 )
 
 fun Campos.toAccount(id: String): Account {
@@ -80,6 +93,7 @@ fun Transaction.toCampos(): Campos = mapOf(
     "monto" to monto,
     "emoji" to emoji,
     "fecha" to fecha,
+    "esquema" to ESQUEMA_VERSION,
 )
 
 fun Campos.toTransaction(id: String) = Transaction(
@@ -92,7 +106,7 @@ fun Campos.toTransaction(id: String) = Transaction(
     fecha = texto("fecha").orEmpty(),
 )
 
-fun FiniaCategory.toCampos(): Campos = mapOf("nombre" to nombre, "emoji" to emoji)
+fun FiniaCategory.toCampos(): Campos = mapOf("nombre" to nombre, "emoji" to emoji, "esquema" to ESQUEMA_VERSION)
 
 fun Campos.toCategory() = FiniaCategory(nombre = texto("nombre").orEmpty(), emoji = texto("emoji") ?: "🏷️")
 

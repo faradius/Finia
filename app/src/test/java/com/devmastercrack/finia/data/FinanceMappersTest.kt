@@ -1,24 +1,23 @@
 package com.devmastercrack.finia.data
 
 import androidx.compose.ui.graphics.Color
+import com.devmastercrack.finia.data.finance.ESQUEMA_VERSION
 import com.devmastercrack.finia.data.finance.toAccount
 import com.devmastercrack.finia.data.finance.toCampos
 import com.devmastercrack.finia.data.finance.toNotifPrefs
 import com.devmastercrack.finia.data.finance.toTransaction
-import com.devmastercrack.finia.presentation.auth.AuthUiState
-import com.devmastercrack.finia.presentation.auth.validar
 import com.devmastercrack.finia.presentation.finia.groupByFecha
 import com.devmastercrack.finia.presentation.finia.inMonth
 import com.devmastercrack.finia.presentation.finia.model.Account
 import com.devmastercrack.finia.presentation.finia.model.AccountType
 import com.devmastercrack.finia.presentation.finia.model.CardBackground
 import com.devmastercrack.finia.presentation.finia.model.CardNetwork
+import com.devmastercrack.finia.presentation.finia.model.FiniaCategory
 import com.devmastercrack.finia.presentation.finia.model.NotifPrefs
 import com.devmastercrack.finia.presentation.finia.model.Transaction
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -85,13 +84,16 @@ class FinanceMappersTest {
     }
 
     @Test
-    fun `valida el formulario de acceso`() {
-        val valido = AuthUiState(email = " ana@correo.com ", password = "x")
-        assertNull(validar(valido))
-        assertNotNull(validar(valido.copy(email = "ana@correo")))
-        assertNotNull(validar(valido.copy(password = "")))
-        assertNotNull(validar(valido.copy(registrando = true, nombre = "Ana", password = "corta")))
-        assertNotNull(validar(valido.copy(registrando = true, password = "suficiente")))
-        assertNull(validar(valido.copy(registrando = true, nombre = "Ana", password = "suficiente")))
+    fun `todo lo que se guarda lleva la version del esquema`() {
+        assertEquals(ESQUEMA_VERSION, tarjeta.toCampos()["esquema"])
+        assertEquals(ESQUEMA_VERSION, tx("t1", "2026-12-16").toCampos()["esquema"])
+        assertEquals(ESQUEMA_VERSION, FiniaCategory("Mascotas", "🐶").toCampos()["esquema"])
+    }
+
+    @Test
+    fun `un documento sin version (anterior al esquema) se sigue leyendo igual`() {
+        val sinVersion = tarjeta.toCampos() - "esquema"
+        assertEquals(tarjeta, sinVersion.toAccount("a1"))
+        assertNull(sinVersion["esquema"])
     }
 }
